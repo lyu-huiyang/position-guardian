@@ -1,0 +1,716 @@
+# TASKS.md
+
+**Position Guardian 任务清单 — 粗颗粒版 v0.1**
+
+72 小时开发的执行节奏。约 18 个任务，每个 2-4 小时。Day 0 是 hackathon 开始前的准备，不计入 72h 总时长。
+
+---
+
+## 状态约定
+
+| 状态 | 含义 |
+|---|---|
+| `[TODO]` | 未开始 |
+| `[DOING]` | 进行中（同一时刻只允许一个任务在此状态） |
+| `[DONE]` | 已完成并通过完成标准 |
+| `[BLOCKED]` | 阻塞中，必须写明阻塞原因 |
+
+---
+
+## 任务推进流程（每个任务必须遵守）
+
+1. **对齐**：Claude Code 读取任务定义后，输出实现计划（要改/建哪些文件、关键逻辑、可能的坑），等用户确认
+2. **实施**：用户确认后开始编码
+3. **自检**：完成后用任务的"完成标准"逐条核对
+4. **验收**：把核对结果输出给用户，等待用户确认
+5. **记录**：在任务下方追加"实现笔记"（关键文件、踩的坑、可能后续优化）
+6. **提交**：`git commit -m "T<N.M>: <简述>"`
+7. **更新本文件**：把任务状态改为 `[DONE]`
+
+如遇"高风险动作"（见 CLAUDE.md），必须在步骤 2 之前额外确认。
+
+---
+
+## Day 0 — Pre-flight Checklist（hackathon 开始前完成）
+
+这些是"启动键之前"的准备，不计入 72h。但如果 hackathon 当天才做这些，你会损失 3-5 小时不可逆时间。
+
+### P.1 服务账户与 API Key 准备 — [TODO]
+- [ ] Anthropic API（通过 newapi 网关）— 拿到 key 和 base URL，测试一次能成功调用
+- [ ] DeBank Cloud API — 注册账户，申请 API key（可能需要 1-2 天审核，提前做）
+- [ ] Tenderly — 注册账户，创建 project，记下 account_slug / project_slug / access_key
+- [ ] WalletConnect Cloud — 创建项目，拿到 NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID
+- [ ] 准备一个全新的测试钱包私钥（用 `cast wallet new` 或 metamask 离线生成；**绝不与主网真钱包重合**）
+
+### P.2 Tenderly Virtual Testnet 创建 — [TODO]
+- [ ] 在 Tenderly Dashboard 创建一个新的 Virtual Testnet，fork mainnet 最新区块
+- [ ] 拿到三个 URL：public RPC（供 wagmi/viem 用）、admin RPC（用于 State Override）、explorer URL（用于演示时给评委看交易）
+- [ ] 记下 testnet 的 chain ID（应为 1，因为是 mainnet fork）
+
+### P.3 开发环境 — [TODO]
+- [ ] macOS 上确保 Node 20+、pnpm 9+、git 已就绪
+- [ ] VS Code / Cursor 安装 + Claude Code 配置好
+- [ ] 浏览器装好 MetaMask（演示时连接 Virtual Testnet 用）
+
+### P.4 项目仓库初始化 — [TODO]
+- [ ] 在 GitHub 创建空仓库 `position-guardian`，clone 到本地
+- [ ] 把已经准备好的 `CLAUDE.md` / `docs/data-contracts.md` / `docs/prompts/strategy-planner.md` / `TASKS.md` 放进项目根
+- [ ] 写一个最小化 `README.md`（项目名 + 一行描述）
+- [ ] 写好 `.gitignore`（node_modules / .env.local / data/ / .next/）
+- [ ] 首次 commit：`git commit -m "docs: initial project scaffolding"`
+
+**Pre-flight 完成标准**：以上所有项打勾后，hackathon 开始时一切就绪，可以直接开始 T1.1。
+
+---
+
+## Day 1 — Foundation（hours 0-24）
+
+**目标**：项目骨架打通，测试钱包有完整仓位，Claude API 能调通。
+
+---
+
+### T1.1 - 项目初始化与依赖 — [TODO]
+
+**估时**：2 小时  
+**依赖**：P.1-P.4 已完成
+
+**实施内容**：
+- `pnpm create next-app@latest .` 初始化（TS, App Router, Tailwind, ESLint）
+- 安装核心依赖：
+  ```
+  pnpm add viem wagmi @rainbow-me/rainbowkit @tanstack/react-query
+  pnpm add @anthropic-ai/sdk zod zod-to-json-schema
+  pnpm add better-sqlite3
+  pnpm add @xyflow/react
+  pnpm add -D @types/better-sqlite3
+  ```
+- shadcn/ui 初始化：`pnpm dlx shadcn@latest init` 后装常用组件 `button card dialog alert badge skeleton`
+- 配置 `tsconfig.json` strict 模式，禁用 any
+- 创建目录结构（按 CLAUDE.md 中的 `lib/types`, `lib/chain`, `lib/llm` 等）
+- `.env.example` 模板（不含 secrets）
+- `.env.local`（含 secrets，不 commit）
+
+**完成标准**：
+- [ ] `pnpm dev` 启动后访问 localhost:3000 能看到默认页
+- [ ] `pnpm typecheck` 无错误
+- [ ] `pnpm lint` 无错误
+- [ ] 目录结构与 CLAUDE.md "文件组织"章节一致
+
+**输出物**：项目骨架；首次 commit `T1.1: project scaffolding`
+
+**风险与备选**：shadcn 初始化偶有问题。如失败，跳过 shadcn 用纯 Tailwind 自写组件（后续 UI 美感略降，但不影响功能）。
+
+**实现笔记**：（任务完成后填写）
+
+---
+
+### T1.2 - 数据契约实现 — [TODO]
+
+**估时**：3 小时  
+**依赖**：T1.1
+
+**实施内容**：
+- 按 `docs/data-contracts.md` 实现 `lib/types/` 下所有 zod schema：
+  - `common.ts`（Address, TxHash, UnixTimestamp 等基础类型）
+  - `tokens.ts`（TOKEN_ADDRESSES 常量 + TokenAmount schema）
+  - `positions.ts`（3 种 Position 类型 + WalletPositions discriminated union）
+  - `events.ts`（RiskEventDef + RiskEventTrigger）
+  - `market.ts`（MarketContext）
+  - `strategy.ts`（StrategyStep + Strategy + StrategyMatrixEntry + StrategyMatrix）
+  - `index.ts`（统一 re-export + `parseOrThrow` / `parseLlmOutput` helpers）
+- 写一个最小化 sanity test：`scripts/verify-schemas.ts` 验证 data-contracts.md 中所有示例 JSON 能通过对应 schema
+
+**完成标准**：
+- [ ] 所有 schema 与 data-contracts.md 完全一致
+- [ ] `pnpm typecheck` 无错误
+- [ ] `tsx scripts/verify-schemas.ts` 输出 "All examples pass"
+- [ ] 类型可以从其他文件 import 使用
+
+**输出物**：`lib/types/` 完整代码；`scripts/verify-schemas.ts`
+
+**风险与备选**：discriminated union 的 zod 写法容易踩坑（特别是 `.discriminatedUnion('type', [...])` 需要每个分支都用 `z.literal('xxx')` 标 type 字段）。若失败可降级用 `z.union` + custom refinement。
+
+**实现笔记**：
+
+---
+
+### T1.3 - Tenderly Virtual Testnet 配置 + 测试钱包构造 — [TODO]
+
+**估时**：4 小时  
+**依赖**：T1.2
+
+**实施内容**：
+
+**Part A — Tenderly admin RPC 调用封装**（`lib/chain/tenderly.ts`）：
+- 封装 `tenderly_setBalance`（给地址打 ETH）
+- 封装 `tenderly_setErc20Balance`（给地址 mint 任意 ERC20）
+- 封装 `tenderly_setStorageAt`（备用，复杂场景下用）
+
+**Part B — 测试钱包仓位构造脚本**（`scripts/setup-testnet.ts`）：
+
+目标仓位结构：
+| Position | 协议 | 资产 |
+|---|---|---|
+| Idle | 钱包闲置 | 5,000 USDC, 1 ETH（gas 用） |
+| pos_001 | AAVE V3 | Supply 50 wstETH + 50,000 USDC; Borrow 80,000 USDT |
+| pos_002 | Curve | wstETH/ETH 池 LP 价值约 $95K |
+| pos_003 | Uniswap V3 | ETH/USDC 仓位价值约 $162K |
+
+实施步骤：
+1. 用 Tenderly admin RPC 给测试钱包 mint 初始代币（wstETH 100, USDC 100k, ETH 50, USDT 80k）
+2. 用 viem walletClient 顺序执行真实交易：
+   - approve AAVE Pool 合约
+   - supply wstETH + USDC 到 AAVE
+   - borrow USDT
+   - approve Curve wstETH/ETH 池
+   - add_liquidity 到 Curve（剩余 wstETH + 部分 ETH）
+   - approve Uniswap V3 NonfungiblePositionManager
+   - mint LP 仓位到 Uniswap V3（剩余 ETH + USDC）
+
+**Part C — 验证脚本**（`scripts/verify-positions.ts`）：
+- 用 DeBank API 拉测试钱包仓位
+- 与预期对比，输出差异
+
+**完成标准**：
+- [ ] `pnpm testnet:setup` 一键跑完无报错
+- [ ] `pnpm testnet:verify` 输出的仓位与 docs/data-contracts.md 示例 JSON 结构一致
+- [ ] 总资产价值在 $480K-$520K 范围内（允许价格波动 +/- 5%）
+- [ ] Tenderly Dashboard 上能看到这些交易
+
+**输出物**：`lib/chain/tenderly.ts`、`scripts/setup-testnet.ts`、`scripts/verify-positions.ts`
+
+**风险与备选**：
+- **风险 A**：DeBank 对 Tenderly Virtual Testnet 可能不识别（它认 RPC 而非真实链）。备选：手写一个 `lib/positions/fetchFromChain.ts` 直接读链上仓位（成本 +2h）。**建议第一天结束前测一次 DeBank 是否能工作，不行立即切备选**。
+- **风险 B**：Curve 的 LP 添加涉及具体池合约和参数，对 viem 不熟者容易写错。备选：仅在 Uniswap V3 建仓，省略 Curve，把 wstETH 留在钱包作 idle balance。这样仍能演示大部分逻辑。
+
+**实现笔记**：
+
+---
+
+### T1.4 - 钱包连接 + 仓位读取链路 — [TODO]
+
+**估时**：3 小时  
+**依赖**：T1.3
+
+**实施内容**：
+- 配置 wagmi config（`lib/chain/wagmi.ts`），chain 用 `mainnet` 但 RPC URL 指向 Tenderly Virtual Testnet
+- RainbowKit 配置 + 顶部 nav 加 ConnectButton
+- 实现 `lib/positions/fetchFromDeBank.ts`（或备选 `fetchFromChain.ts`）
+  - 输入：wallet address
+  - 输出：`WalletPositions`（用 schema 校验）
+  - 失败时返回友好错误
+- API Route `/api/positions/[wallet]` 暴露给前端
+- SQLite 缓存（`lib/db/positions.ts`），5 分钟 TTL
+- 一个最小化的仓位展示页面（不要求好看，只要能展示数据即可）
+
+**完成标准**：
+- [ ] 浏览器连接 MetaMask（指向 Tenderly Testnet）后能看到自己的仓位
+- [ ] 仓位数据完整通过 `WalletPositionsSchema.parse()`
+- [ ] 第二次访问触发 SQLite 缓存（响应时间 < 50ms）
+- [ ] DB 文件正确创建在 `data/position-guardian.db`
+
+**输出物**：钱包连接 + 仓位读取全链路
+
+**风险与备选**：MetaMask 添加 Custom Network（Tenderly Virtual Testnet 的 chain id 是 1 但 RPC 不同），需要用户手动配置。提前在 README 写好配置指南。
+
+**实现笔记**：
+
+---
+
+### T1.5 - Claude API 客户端 + Tool Definition 派生 — [TODO]
+
+**估时**：2 小时  
+**依赖**：T1.2
+
+**实施内容**：
+- `lib/llm/client.ts`：Anthropic SDK 初始化，支持 `baseURL` 覆盖（newapi 兼容）
+- `lib/llm/tools.ts`：用 `zodToJsonSchema` 从 `StrategyMatrixEntrySchema` 派生 tool definition
+- `scripts/test-llm.ts`：最小化测试脚本，用一个 hardcoded 简单输入调一次 LLM，验证：
+  - API 调用成功
+  - 返回 `tool_use` block
+  - `tool_use.input` 能通过 `StrategyMatrixEntrySchema.parse()`
+- `scripts/tools-diff.ts`：对比手写 JSON schema（docs/prompts/strategy-planner.md）和 zod 派生 schema，输出差异
+
+**完成标准**：
+- [ ] `pnpm tsx scripts/test-llm.ts` 执行后返回一个合法 StrategyMatrixEntry
+- [ ] `pnpm tsx scripts/tools-diff.ts` 输出 "schemas match" 或差异详情
+- [ ] LLM 客户端支持环境变量切换 baseURL（newapi vs 官方）
+
+**输出物**：LLM 调用链路；diff 工具
+
+**风险与备选**：newapi 网关对 tool_use 的支持可能与官方有细微差异（特别是 `tool_choice` 字段格式）。若失败，临时改用 OpenAI 兼容格式（`response_format: { type: 'json_object' }`）+ JSON mode，schema 校验逻辑不变。**这种降级会影响 prompt 设计，提前测一次确认网关行为**。
+
+**实现笔记**：
+
+---
+
+### 🚩 Milestone Gate 1（Day 1 结束前必过）
+
+**必须验证的能力**：
+1. 能用 `pnpm testnet:setup` 一键构造测试钱包仓位
+2. 浏览器连 MetaMask → 看到完整仓位（约 $500K 价值）
+3. 命令行能调通 Claude API 拿到一个 strategy entry
+
+**任一未达标 → 暂停 Day 2，先解决堵点**。Day 1 留点 buffer 是必要的。
+
+---
+
+## Day 2 — Core Logic（hours 24-48）
+
+**目标**：三层架构全部跑通，命令行能完成端到端流程（不含 UI）。
+
+---
+
+### T2.1 - 离线层 · 策略生成核心 — [TODO]
+
+**估时**：4 小时  
+**依赖**：T1.5
+
+**实施内容**：
+- `lib/strategy/generateMatrix.ts`：实现单事件策略生成
+  - 输入：`(WalletPositions, MarketContext, RiskEventDef)`
+  - 调用 Claude API（使用 docs/prompts/strategy-planner.md 中的 system prompt v0.1）
+  - 用 `parseLlmOutput(StrategyMatrixEntrySchema, ...)` 校验
+  - 失败时把 zod 错误反馈给 LLM，最多重试 2 次（共 3 次调用）
+  - 成功返回 `StrategyMatrixEntry`，失败返回 null（外层决定怎么处理）
+- 内置一个手写的 `MarketContext` 静态快照（`data/market-snapshot.json`），不要实时拉 DefiLlama —— demo 场景需要稳定
+- `lib/llm/agent-loop.ts`（可选抽象）：通用的 "call → validate → retry" 循环
+
+**完成标准**：
+- [ ] 用测试钱包的真实仓位 + `evt_wsteth_depeg` 跑一次，得到合法 `StrategyMatrixEntry`
+- [ ] 输出的 3 个 strategies 在 rationale 上有可读的区分度（人工判断）
+- [ ] 故意传入"会失败"的输入测试重试逻辑（如临时改 schema 让 LLM 输出不合规）
+- [ ] 平均单次调用耗时 < 15 秒
+
+**输出物**：策略生成核心模块
+
+**风险与备选**：
+- LLM 输出"几乎正确但有一个字段超长"的情况很常见。预判：把 LLM 的错误反馈再传回 LLM 让其修正，比抛错重做高效得多。
+- 如果输出区分度差（rank 2 和 rank 1 几乎一样），先验证不是 prompt 问题，再考虑升级到 v0.2 prompt。**升级 prompt 是高风险动作，需先确认**。
+
+**实现笔记**：
+
+---
+
+### T2.2 - 离线层 · 批量预热与缓存 — [TODO]
+
+**估时**：3 小时  
+**依赖**：T2.1
+
+**实施内容**：
+- `lib/strategy/prewarm.ts`：批量生成 5 个事件的策略矩阵
+  - 并发控制：最多同时 3 个 LLM 请求（避免 newapi 限流）
+  - 单事件失败不影响其他事件（错误隔离）
+  - 进度回调（为后续 UI 进度条用）
+- SQLite 缓存表 `strategy_cache(wallet, event_id, matrix_entry_json, generated_at)`
+- 缓存读写封装 `lib/db/strategies.ts`
+- API Route `/api/strategies/prewarm`（POST，触发预热）
+- API Route `/api/strategies/[wallet]/[event_id]`（GET，取缓存）
+- 命令行脚本 `pnpm strategy:prewarm <wallet>`
+
+**完成标准**：
+- [ ] `pnpm strategy:prewarm <test_wallet>` 5 个事件全部生成成功
+- [ ] 总耗时 < 90 秒（5 事件并发 3 + 各自重试余量）
+- [ ] 重复运行可识别已有缓存，跳过或强制刷新（用 `--force` flag）
+- [ ] SQLite 表中能 SELECT 出 5 条记录
+
+**输出物**：预热流水线；缓存层
+
+**风险与备选**：newapi 网关并发上限不明。若 3 并发也限流，降到 1 并发，单事件 18s × 5 = 90s 仍可接受。
+
+**实现笔记**：
+
+---
+
+### T2.3 - 信号层 · 事件库与触发 API — [TODO]
+
+**估时**：2 小时  
+**依赖**：T2.2
+
+**实施内容**：
+- `data/risk-events.json`：5 个事件的 `RiskEventDef` 静态目录（按 docs/risk-events.md 定义，如果该文档暂未细化，就以 strategy-planner.md 中的 event_id 和简介为准先填）
+- `lib/events/catalog.ts`：加载并提供查询接口
+- API Route `/api/events`（GET，列出所有事件）
+- API Route `/api/events/[event_id]/trigger`（POST，模拟触发）
+  - 请求体：`{ wallet, params? }`
+  - 处理：从 strategy_cache 查 matrix entry，立即返回
+  - 期望延迟 < 50ms（纯 SQLite 查询）
+- 简单的 mock 触发器（仅 demo 用）
+
+**完成标准**：
+- [ ] `curl /api/events` 返回 5 个事件清单
+- [ ] `curl -X POST /api/events/evt_wsteth_depeg/trigger -d '{"wallet":"0x..."}'` 在 50ms 内返回完整 matrix entry
+- [ ] 命中缓存的请求不调用 LLM
+- [ ] 未预热的 wallet 触发返回明确错误（"please prewarm first"）
+
+**输出物**：事件库 + 触发链路
+
+**风险与备选**：低风险任务，无明显坑。
+
+**实现笔记**：
+
+---
+
+### T2.4 - 执行层 · 策略转交易（6 个 action） — [TODO]
+
+**估时**：4 小时  
+**依赖**：T2.1
+
+**实施内容**：
+- `lib/chain/actions/`：每个 action 一个文件
+  - `swap.ts` — Uniswap V3 swap（用 SwapRouter02）
+  - `removeLiquidity.ts` — Curve（仅 wstETH/ETH 池），或 Uniswap V3 NFT decrease
+  - `supply.ts` / `withdraw.ts` / `borrow.ts` / `repay.ts` — AAVE V3 Pool 合约
+- 每个 action 函数签名统一：
+  ```typescript
+  function buildXxx(
+    params: ParsedParams,
+    context: ExecutionContext  // 包含当前仓位/价格，用于把 pct 转为绝对值
+  ): TransactionRequest[]  // 可能 1 笔（如 swap）或 2 笔（如 swap 前 approve）
+  ```
+- `lib/strategy/resolve.ts`：把 `Strategy.steps[].params` 中的 pct 转为绝对值（用当前余额或仓位 × pct）
+- `lib/strategy/buildExecution.ts`：把整个 `Strategy` 转为有序的 `TransactionRequest[]`
+
+**完成标准**：
+- [ ] 6 个 action 函数全部实现并通过最小化单元测试（hardcoded 输入 → 期望 calldata）
+- [ ] 端到端：传入参考样例 1 的 rank-1 strategy，能生成有序的 4 笔 TransactionRequest
+- [ ] 所有 calldata 用 `publicClient.simulateContract()` 模拟成功
+
+**输出物**：执行层完整实现
+
+**风险与备选**：
+- Curve 池的 ABI 和参数格式因池而异。**只支持 wstETH/ETH 池**（hackathon 范围）。若复杂池仍报错，直接 throw 让 LLM 重试时避免。
+- Uniswap V3 LP 撤出涉及 NonfungiblePositionManager 的 decreaseLiquidity + collect 两笔交易。
+
+**实现笔记**：
+
+---
+
+### T2.5 - 执行层 · Tenderly 模拟与错误处理 — [TODO]
+
+**估时**：3 小时  
+**依赖**：T2.4
+
+**实施内容**：
+- `lib/chain/simulate.ts`：把 `TransactionRequest[]` 顺序在 Tenderly 上模拟
+  - 用 `eth_call` 或 Tenderly 的 `tenderly_simulateBundle` RPC 模拟整组
+  - 提取 trace、gas、asset_changes
+  - 任一笔失败立即返回，附带 revert reason
+- API Route `/api/execution/simulate`（POST）
+  - 请求体：`{ wallet, strategy: Strategy }`
+  - 返回：`{ ok, txs: [...], totalGasUsd, assetChanges: [...] }` 或 `{ ok: false, error, failedStep }`
+- 前端可调用此 API 在用户签名前展示"预期效果"
+
+**完成标准**：
+- [ ] 模拟参考样例 1 的 rank-1 全部 4 步成功
+- [ ] 故意构造一个会失败的 strategy（如 supply 不存在的 token），返回明确 error
+- [ ] gas 估算与实际链上执行相差 < 20%
+
+**输出物**：模拟与预演链路
+
+**风险与备选**：`tenderly_simulateBundle` 是 admin RPC，需要正确认证。若失败，降级为依次 `eth_call`，无法准确建模上一步 state changes 对下一步的影响 —— 接受这个局限性，在 demo 时仅模拟第一步。
+
+**实现笔记**：
+
+---
+
+### T2.6 - 执行层 · 用户签名与链上发送 — [TODO]
+
+**估时**：3 小时  
+**依赖**：T2.4, T2.5
+
+**实施内容**：
+- 前端 hook `lib/hooks/useExecuteStrategy.ts`：
+  - 用 wagmi 的 `useWriteContract` 顺序发送 `TransactionRequest[]`
+  - 每笔成功后等待 1 confirmation
+  - 任一笔失败停止，记录失败位置
+  - 进度回调（为 UI 状态条用）
+- `lib/db/executions.ts`：执行历史持久化
+- API Route `/api/execution/record`（POST，记录完成的执行）
+
+**完成标准**：
+- [ ] 命令行用 viem walletClient 模拟"用户签名"完成一个完整 rank-1 strategy 的执行
+- [ ] 所有 tx hash 都能在 Tenderly Explorer 上查到
+- [ ] 执行后再次查询用户仓位，能看到变化（撤出的 LP、还掉的债等）
+- [ ] 失败场景：人为修改第二笔 calldata 让它 revert，前端能正确停止并显示错误
+
+**输出物**：完整执行链路
+
+**风险与备选**：MetaMask 签名 popup 在自动化测试时无法触发。命令行用 viem 私钥签名验证逻辑，UI 部分等到 Day 3 真人测。
+
+**实现笔记**：
+
+---
+
+### 🚩 Milestone Gate 2（Day 2 结束前必过）
+
+**必须验证的能力**：
+1. 命令行端到端：构造钱包 → 预热策略 → 触发事件 → 拿到 matrix entry → 模拟 + 签名 → 链上看到结果
+2. 5 个事件至少 3 个有完整 strategy 矩阵
+3. SQLite 中有完整的 strategy_cache 和 execution_history 数据
+
+**Day 2 结束时若全链路未通，立即切到"P2 砍功能"模式**：放弃复杂事件、放弃多步策略、确保至少一个 happy path 演示稳定。
+
+---
+
+## Day 3 — UI & Demo（hours 48-72）
+
+**目标**：能演示的完整产品，10 次重复演练稳定通过。
+
+---
+
+### T3.1 - 仓位看板 UI — [TODO]
+
+**估时**：3 小时  
+**依赖**：T1.4
+
+**实施内容**：
+- 主页面 `app/page.tsx` 或 `app/(dashboard)/page.tsx`
+- 顶部：钱包连接、地址、总价值
+- 中部：仓位卡片（用 shadcn Card 组件）
+  - 每个 Position 一张卡片，按 protocol 分组
+  - 显示关键指标（lending: HF/LTV；LP: pool/value；idle: 持仓量）
+- 右侧：风险事件触发面板（T3.2 来填）
+- 不需要花哨设计，但**视觉质感必须达到生产级**
+
+**完成标准**：
+- [ ] 浏览器打开后 3 秒内能看到完整仓位
+- [ ] 切换钱包能正确刷新
+- [ ] 移动端响应式（评委可能用手机看）
+- [ ] 视觉无明显瑕疵（间距、字号、对齐）
+
+**输出物**：仪表盘主界面
+
+**风险与备选**：低风险，主要是审美问题。如时间紧用 shadcn 默认主题即可。
+
+**实现笔记**：
+
+---
+
+### T3.2 - 风险事件触发面板 — [TODO]
+
+**估时**：2 小时  
+**依赖**：T3.1, T2.3
+
+**实施内容**：
+- 5 个事件按钮（用 Badge 显示 severity 预估）
+- 触发后调用 `/api/events/[event_id]/trigger`
+- 显示返回的 `human_readable_brief` 在顶部 banner（红色警告样式）
+- 触发的事件高亮显示，UI 进入"事件响应模式"
+- 一个"重置"按钮（清除当前事件状态）
+
+**完成标准**：
+- [ ] 5 个事件按钮全部能触发
+- [ ] brief 文本可读、格式正常
+- [ ] 触发后页面布局切换到"响应模式"（策略卡片显示）
+
+**输出物**：事件触发交互
+
+**实现笔记**：
+
+---
+
+### T3.3 - 策略卡片 + 一键执行 — [TODO]
+
+**估时**：3 小时  
+**依赖**：T3.2, T2.6
+
+**实施内容**：
+- 3 个策略卡片并排显示（rank 1/2/3）
+- 每张卡片显示：
+  - name + rank badge
+  - rationale
+  - expected_value_preserved_pct（大字突出）
+  - 步骤折叠列表（点击展开看每个 step）
+  - 估计 gas / 时间
+  - risk_warning（如有）
+  - "执行此方案" 按钮
+- 点击按钮 → 调用 `/api/execution/simulate` 预演 → 弹出 Dialog 展示预期结果 → 用户确认 → 用 wagmi 触发签名链
+- 进度条：当前正在签第几步、tx hash、确认状态
+
+**完成标准**：
+- [ ] 3 张卡片视觉清晰，rank 1/2/3 有视觉区分（颜色 / icon）
+- [ ] 点"执行"能看到 Dialog 预演
+- [ ] 签名后能跳到下一笔，进度可视
+- [ ] 完成后能看到 Tenderly Explorer 链接
+
+**输出物**：策略选择 + 执行交互
+
+**风险与备选**：MetaMask 在 demo 现场可能因网络问题卡住。备选：录制一段成功执行的视频，作为应急 fallback。
+
+**实现笔记**：
+
+---
+
+### T3.4 - React Flow 拓扑图 — [TODO]
+
+**估时**：4 小时  
+**依赖**：T3.1
+
+**实施内容**：
+- 用 React Flow 画用户的"资产网络"
+  - Node 类型：Wallet / Protocol / Pool / Token
+  - Edge：表示资产流动（supplied → AAVE / lp → Curve）
+  - Node 大小反映价值
+- 事件触发时：受影响节点变红，相关边缘动画（流动效果）
+- 不需要复杂 layout 算法，手工编排坐标也行（5-10 个 node 而已）
+
+**完成标准**：
+- [ ] 默认状态下能看到 wallet 中心、各协议外围、连线表示资产
+- [ ] 触发 wstETH 事件 → wstETH token 节点 + AAVE wstETH 仓位 + Curve wstETH/ETH 池全部变红
+- [ ] 触发 USDC 事件 → 不同节点高亮
+- [ ] 视觉冲击力强（这是评委记住的画面）
+
+**输出物**：拓扑可视化
+
+**风险与备选**：React Flow 学习成本不低。若 4h 内做不完：用静态 SVG 画一个简化版（不交互），仍能达到视觉效果。**这是 P1 功能，可砍但不建议**。
+
+**实现笔记**：
+
+---
+
+### T3.5 - "AI 推理过程" 折叠面板 — [TODO]
+
+**估时**：1.5 小时  
+**依赖**：T2.1
+
+**实施内容**：
+- 在策略卡片下方加一个 `<details>` 或 shadcn Accordion
+- 展开后显示：
+  - 这次调用的 LLM model / 耗时 / token 使用
+  - System prompt（缩略版）
+  - 完整的 tool_use input（即 LLM 输出的 raw JSON）
+- 持久化 LLM 调用 metadata（在 strategy_cache 表加字段或单独表）
+
+**完成标准**：
+- [ ] 折叠面板能展开/折叠
+- [ ] 展开后能看到完整的 LLM 输出 JSON
+- [ ] 视觉上不抢主要交互的焦点（折叠态紧凑）
+
+**输出物**：透明度面板（评委加分项！）
+
+**实现笔记**：
+
+---
+
+### T3.6 - 端到端演练 + Bug 修复 — [TODO]
+
+**估时**：4 小时  
+**依赖**：T3.3, T3.4, T3.5
+
+**实施内容**：
+- 完整 demo 流程：连钱包 → 看仓位 → 触发事件 → 看策略 → 执行 → 看结果
+- **连续 10 次重复演练**，记录每次失败的环节，回去修
+- 检查清单：
+  - 网络断了能不能撑住（关 wifi 试试）
+  - MetaMask 卡住怎么办
+  - LLM API 临时挂了怎么办
+  - SQLite 写入冲突
+  - UI 在不同分辨率下的表现
+- 修关键 bug，记录已知问题（接受不修的小 bug 列在 KNOWN_ISSUES.md）
+
+**完成标准**：
+- [ ] 10 次连续演练，至少 8 次完整无错
+- [ ] 失败的 2 次能在 30 秒内重试成功
+- [ ] 网络断开时 UI 不崩溃，有友好提示
+
+**输出物**：演练记录 + bug 修复
+
+**风险与备选**：这一步必做。Hackathon 现场翻车率与"是否做过 10 次完整演练"高度相关。
+
+**实现笔记**：
+
+---
+
+### T3.7 - 备份视频 + Pitch Slides + 演练 — [TODO]
+
+**估时**：4 小时  
+**依赖**：T3.6
+
+**实施内容**：
+
+**Part A — 备份视频**（1.5h）：
+- 用 OBS / QuickTime 录制完整 demo 流程（3 分钟，含真人配音解说）
+- 上传到 YouTube unlisted 或本地 mp4 文件
+- 在 demo 现场如果出问题 → 切到视频
+
+**Part B — Pitch Slides**（1.5h）：
+- 最多 6-8 页：
+  1. 痛点（用 Aave Mantle 2025 跨协议传染事件做开场）
+  2. 解决方案（Position Guardian 一句话定位）
+  3. 架构图（三层）
+  4. Demo 镇页（截图或转向 live demo）
+  5. 技术亮点（Web2 风控背景 + Agent Agency + LLM/执行解耦）
+  6. 未来规划（生产环境的事件订阅、多链支持等）
+  7. 团队（一人但秀出 Web2 风控背景的可信度）
+
+**Part C — 演练**（1h）：
+- 5 分钟路演逐字稿，反复练 3-5 次
+- 准备 5 个最可能被问的问题及答案：
+  - "这跟其他 risk dashboard 有何不同"
+  - "LLM 输出错了怎么办"
+  - "为什么不用 ElizaOS / LangChain"
+  - "生产环境如何盈利"
+  - "你的 5 个事件 mock 怎么对接真实数据"
+
+**完成标准**：
+- [ ] 备份视频可播放，3 分钟无 dead air
+- [ ] Slides 不超过 8 页，每页主要信息 < 7 行
+- [ ] 5 分钟路演能稳定卡住时长 ± 30 秒
+- [ ] 5 个问题答案信手拈来
+
+**输出物**：完整 pitch 包
+
+**实现笔记**：
+
+---
+
+### 🚩 Milestone Gate 3（Day 3 结束 — Demo 前最后检查）
+
+**演讲前 30 分钟必查**：
+- [ ] 测试钱包仓位完整（演练前重跑 setup-testnet 一次）
+- [ ] strategy_cache 表有 5 个事件的缓存
+- [ ] 笔记本电池满电、备用电源带上
+- [ ] MetaMask 已连接好 Tenderly Testnet，私钥已导入
+- [ ] 备份视频本地副本 + 云端副本都可访问
+- [ ] Slides 离线版本（如有现场投影问题）
+- [ ] Tenderly Dashboard 已开好，能让评委看交易
+
+---
+
+## 风险与备选方案总览
+
+### 高概率风险
+| 风险 | 应对 | 触发时间 |
+|---|---|---|
+| DeBank 不支持 Tenderly Virtual Testnet | 切自建 fetchFromChain.ts（+2h） | Day 1 T1.3 |
+| newapi 网关不完全兼容 tool_use | 切 JSON mode（修改 prompt 解析逻辑，+3h） | Day 1 T1.5 |
+| LLM 输出策略区分度差 | 升级 prompt v0.1 → v0.2（+1h；高风险动作需确认） | Day 2 T2.1 |
+| Curve LP 撤出失败 | 范围缩到只支持 Uniswap V3 swap | Day 2 T2.4 |
+| React Flow 学习时间超预期 | 降级静态 SVG（损失交互，保留视觉） | Day 3 T3.4 |
+| MetaMask 现场卡顿 | 切备份视频（已录制） | Demo 现场 |
+
+### 不可妥协的底线
+- 即使全部 P1 功能砍光，必须保留**完整 happy path 演示**：连钱包 → 看仓位 → 触发 1 个事件 → 执行 rank-1 策略 → 链上确认 → 看到结果。这是 P0，掉了一定输。
+
+---
+
+## 时间分配总览
+
+| 阶段 | 任务数 | 估时累计 | Buffer |
+|---|---|---|---|
+| Pre-flight | 4 | 不计 | - |
+| Day 1 | 5 (T1.1-T1.5) | 14h | 10h（睡眠+用餐+应急） |
+| Day 2 | 6 (T2.1-T2.6) | 19h | 5h |
+| Day 3 | 7 (T3.1-T3.7) | 21.5h | 2.5h |
+| **总计** | 18 | 54.5h | ~18h |
+
+Day 2 是最重的一天，建议 Day 1 提前结束（争取在第 22 小时完成 Milestone 1）腾时间给 Day 2。Day 3 后半段是 demo 准备，工程开发应在 Day 3 前 12 小时内完成。
+
+---
+
+## 当前状态
+
+**Day 0 — Pre-flight 阶段**。所有任务状态为 `[TODO]`。
+
+下一步：执行 Day 0 Checklist 中的 P.1-P.4。完成后告知用户，准备启动 T1.1。

@@ -1,0 +1,461 @@
+# Position Guardian
+
+**DeFi 用户的个性化风险预警 + 一键链上避险 AI Agent。**
+
+Hackathon 项目，72 小时单人开发，目标：AI Agent × Blockchain 主赛道前三 + 顺带拿 Special Awards。
+
+---
+
+## 项目定位
+
+### 是什么
+- 用户连接钱包后，AI Agent 异步为其每个仓位、针对每个预定义风险事件，**预生成**避险策略矩阵
+- 风险事件触发时，5 秒内向用户呈现：个性化简报 + 3 套从稳健到激进的策略 + 一键链上执行
+- 体现"AI Agent × Blockchain"的核心范式：**LLM 做规划、代码做执行、链上动作做证据**
+
+### 不是什么
+- ❌ 不是实时风险扫描仪表盘（评委会说：这只是接了 GPT 的看板）
+- ❌ 不是跨协议风险传染建模系统（学术化、3 天做不完）
+- ❌ 不是闪电贷套利或 MEV 机器人（复杂度太高）
+- ❌ 不是多用户/通用产品（演示焦点是"个性化"，单测试钱包即可）
+
+### 目标奥项
+- **主冲**：主赛道前三（完成度 + 工程深度 + 演示稳定性是最高优先级）
+- **顺带**：Security/Risk Agent、AI for Transparency、Public Good 三个 Special Award
+
+---
+
+## 核心架构（三层）
+
+```
+┌─────────────────────────────────────────────────────┐
+│  离线层（LLM 规划）                                  │
+│  - 用户连钱包 → 调 Claude API 为每个事件生成策略矩阵 │
+│  - 结果缓存到 SQLite                                 │
+│  - 详见 docs/offline-layer.md                       │
+└─────────────────────────────────────────────────────┘
+                       ↓
+┌─────────────────────────────────────────────────────┐
+│  信号层（事件触发）                                  │
+│  - 手动按钮触发预定义事件（demo 简化）              │
+│  - 事件 → 匹配缓存策略 → 推送前端                   │
+│  - 详见 docs/signal-layer.md                        │
+└─────────────────────────────────────────────────────┘
+                       ↓
+┌─────────────────────────────────────────────────────┐
+│  执行层（链上 Agency 证明）                          │
+│  - 策略 → 构造 calldata → Tenderly 模拟 → 用户签名 │
+│  - 真实交易上链（在 Tenderly Virtual Testnet）       │
+│  - 详见 docs/execution-layer.md                     │
+└─────────────────────────────────────────────────────┘
+```
+
+**Agency 在哪里体现**：执行层的"真实交易上链"是评委判定"这是 Agent 不是 Dashboard"的关键证据。这一步必须能演示。
+
+---
+
+## 关键技术决策
+
+| 决策 | 选择 | 为什么 |
+|---|---|---|
+| 包管理器 | **pnpm** | 速度快、磁盘占用低 |
+| 前端框架 | **Next.js 16 (App Router) + TypeScript** | 前后端一体，省协调 |
+| UI 库 | **Tailwind + shadcn/ui** | 默认质感不丑，组件齐全 |
+| 拓扑可视化 | **React Flow (@xyflow/react)** | 学习曲线低于 D3，hackathon 友好 |
+| 数据校验 | **zod** | 所有跨边界数据强制校验（LLM 输出、API 响应、env） |
+| Web3 库 | **viem**（不要混用 ethers） | 类型安全、API 现代 |
+| 钱包连接 | **wagmi + RainbowKit** | 标准选择 |
+| 数据库 | **better-sqlite3** | 零配置、同步 API、单人项目够用 |
+| Agent 框架 | **手写 loop + Claude tool_use** | 拒绝 LangChain / ElizaOS，可控性优先 |
+| LLM API | **Claude API（兼容 baseURL 覆盖）** | 支持 newapi 网关 |
+| 本地链环境 | **Tenderly Virtual Testnet (fork mainnet)** | 状态持久化 + State Override，比 Anvil 在 demo 时稳定 |
+| 用户仓位数据 | **DeBank Cloud API** | 一个 API 拿到跨协议聚合仓位，省 1 天 |
+| 协议状态数据 | **DefiLlama API** | TVL/利率/流动性数据全免费 |
+
+**反悔成本提示**：表中所有决策若要变更，须先在 `docs/decisions.md` 记录变更原因。
+
+---
+
+## 范围与目标链
+
+### 目标链
+**Ethereum 主网（chain id 1）only**。
+
+- 不做 L2（Base/Arbitrum/Optimism），不做跨链
+- 理由：主网协议密度最高（AAVE / Lido / Curve / Uniswap），评委对主网协议秒懂，省叙事成本
+- Tenderly Virtual Testnet 必须 fork mainnet，chain id 必须设为 1
+
+### 故意不在范围内
+以下功能可能"看起来更好"，但**不要主动添加**（除非用户明确要求）：
+- 多链支持
+- 跨链桥风险事件（虽然这是项目最初的洞察，但单一钱包 + 主网叙事下省略它收益更高）
+- 实时数据流（所有"事件"通过按钮手动触发；市场状态用预录快照）
+- 用户认证/账户系统（钱包地址即身份）
+- 生产级错误处理（关键路径有 fallback 即可，不做异常分级）
+- 自动化执行（必须用户签名，绝不代签）
+
+---
+
+## RiskEvent 库（5 个事件）
+
+完整定义见 `docs/risk-events.md`。这里列简表，让 Claude Code 知道范围。
+
+| ID | 事件 | 影响资产 | 历史参照 |
+|---|---|---|---|
+| `evt_wsteth_depeg` | wstETH/ETH 脱锚 > 3% | wstETH | 2022 stETH 折价 7% |
+| `evt_usdc_depeg` | USDC 脱锚 > 1% | USDC | 2023-03 SVB 事件 |
+| `evt_aave_utilization_spike` | AAVE V3 单一资产 Utilization > 95% | 被挤兑资产 | 2023 CRV 大户挤兑 |
+| `evt_lido_slashing` | Lido 验证者大规模 slashing | wstETH / stETH | 历史"担忧"事件 |
+| `evt_oracle_deviation` | Chainlink 预言机偏离 > 2% | 被操纵资产 | Mango Markets、bZx |
+
+### 事件设计要点
+- `evt_wsteth_depeg` 和 `evt_lido_slashing` 都影响 wstETH，但策略路径必须不同：
+  - 脱锚：偏"等待市场修复 / 限价卖出"
+  - Slashing：底层价值永久折损，"无论价格强制减仓"
+  - 这种区分是 AI Agent 的"判断深度"体现，pitch 时要强调
+- 每个事件在 demo 中通过 UI 按钮手动触发，模拟生产环境的事件订阅推送
+
+---
+
+## 演示钱包构造
+
+### 目标
+准备一个**有真实 DeFi 仓位结构**的测试钱包，让评委演示时看到 ~$500K 的总价值。
+
+### 方法（用 Tenderly State Override）
+1. 在 Tenderly 创建 Virtual Testnet，fork mainnet 最新区块
+2. 用 `tenderly_setBalance` 给测试钱包打入 ETH 用于 gas
+3. 用 `tenderly_setErc20Balance` 直接 mint：
+   - 50 wstETH
+   - 50,000 USDC
+   - 30 ETH（用于 LP）
+4. 通过 `tenderly_setStorageAt` 或直接交易交互，构造仓位：
+   - AAVE V3：supply 50 wstETH + 50,000 USDC，borrow 80,000 USDT
+   - Curve：在 wstETH/ETH 池注入 LP（约 $95K）
+   - Uniswap V3：ETH/USDC 仓位（约 $162K）
+
+具体脚本路径：`scripts/setup-testnet.ts`
+
+### 私钥处理
+- 测试钱包私钥放在 `.env.local`（NEVER commit）
+- 仅用于 Tenderly Virtual Testnet，不要在主网用任何真实钱包
+
+---
+
+## 工作流约束（核心纪律 — 务必遵守）
+
+### 任务推进方式
+**全程在线监督模式**：
+1. 每个任务开始前，Claude Code 必须先输出实现计划（要修改/创建哪些文件、关键逻辑思路），等待我确认后再动手
+2. 任务推进中遇到"高风险动作"（见下方清单）必须暂停询问
+3. 普通业务代码（CRUD、UI 组件、纯逻辑函数）可自主推进
+4. 每完成一个 TASKS.md 中的任务，必须更新该任务状态、补充实现笔记、并 git commit
+
+### "高风险动作"清单（必须先征求确认）
+- 修改 zod schema / 数据契约（`lib/types/` 下任何文件）
+- 修改 `docs/prompts/` 下的任何 prompt 模板
+- 修改 `docs/decisions.md`（决策日志只增不改）
+- 新增 npm/pnpm 依赖
+- 删除任何已存在的文件
+- 修改环境变量名或新增 env 变量
+- 修改 `CLAUDE.md` 本身
+- 改动 RiskEvent 库（新增/删除/修改事件定义）
+- 任何"重构"性质的改动（跨多个文件的同步修改）
+- 修改 Tenderly RPC 配置或 chain ID
+
+### 普通动作（可自主推进）
+- 新建 React 组件（UI 层）
+- 实现既定签名的函数体
+- 写测试用例
+- 修复明确的类型错误或运行时 bug
+- 添加注释或重命名局部变量
+- 调整 Tailwind class、样式微调
+
+---
+
+## 反模式（不要做）
+
+### 架构层
+- ❌ 用 LLM 计算精确金额（LLM 给 `amount_pct`，代码算绝对值）
+- ❌ 在事件触发的执行路径上同步调用 LLM（必须用预生成缓存）
+- ❌ 引入 LangChain / AutoGen / CrewAI / ElizaOS（手写 loop 200 行内搞定）
+- ❌ 自己起 Express/Fastify 后端（用 Next.js API Routes）
+- ❌ 用 Redis/BullMQ 做任务队列（用 setInterval + in-memory）
+- ❌ 写自己的链上 indexer（用 DeBank/DefiLlama）
+
+### 代码层
+- ❌ 用 `any` 类型（TS strict 模式）
+- ❌ LLM 输出不经 zod 校验直接消费
+- ❌ 在 React 组件里直接 fetch（用 server actions 或 API route）
+- ❌ 混用 viem 和 ethers
+- ❌ 用 console.log 调试不删（用 `lib/logger.ts` 包装）
+
+### Demo 层
+- ❌ 用 emoji 装饰 UI（评委是技术人，要严肃质感）
+- ❌ 演示路径上有任何"实时网络可达"硬依赖（demo 前所有数据预录）
+- ❌ 把 LLM 实时调用放在 demo 关键路径上（API 网关可能延迟或失败）
+
+---
+
+## 代码风格
+
+### TypeScript
+- `strict: true`，禁用 `any`、`@ts-ignore`（必要时用 `@ts-expect-error` 加注释说明）
+- 优先函数式，避免 class（除非框架要求）
+- 关键数据结构必须有 zod schema，从 schema 推导出 TS 类型（`z.infer<typeof X>`）
+
+### 文件组织
+```
+position-guardian/
+├── CLAUDE.md                  # 本文件
+├── TASKS.md                   # 任务清单
+├── docs/                      # 设计文档
+│   ├── decisions.md
+│   ├── data-contracts.md
+│   ├── offline-layer.md
+│   ├── signal-layer.md
+│   ├── execution-layer.md
+│   ├── risk-events.md
+│   ├── demo-script.md
+│   └── prompts/
+│       └── strategy-planner.md
+├── app/                       # Next.js App Router
+│   ├── api/                   # API Routes
+│   ├── (routes)/              # 页面
+│   └── layout.tsx
+├── lib/
+│   ├── types/                 # zod schema + 推导类型
+│   ├── llm/                   # Claude API 客户端 + agent loop
+│   ├── chain/                 # viem 客户端 + 交易构造
+│   ├── positions/             # DeBank/链上仓位查询
+│   ├── strategy/              # 策略生成与执行
+│   ├── events/                # RiskEvent 触发与匹配
+│   ├── db/                    # SQLite 封装
+│   └── logger.ts
+├── components/                # React 组件
+│   └── ui/                    # shadcn 组件
+├── scripts/                   # 工具脚本（如 setup-testnet.ts）
+└── public/
+```
+
+### 命名约定
+- 组件文件：`PascalCase.tsx`
+- 工具函数：`camelCase.ts`
+- 类型定义：`X.types.ts` 或 schema 内 `XSchema`
+- API 路由：`route.ts`（Next.js 约定）
+
+### 错误处理
+- 所有 LLM 调用必须有 fallback（API 挂时返回缓存或默认值，不抛错到 UI）
+- 所有 viem 交易构造必须先 `simulateContract`，失败提前返回
+- API Route 用 `try/catch` 包装，统一返回 `{ ok: boolean, data?: T, error?: string }`
+
+---
+
+## viem 参考模式（重要 — 因为不熟悉）
+
+### 客户端初始化（`lib/chain/clients.ts`）
+```typescript
+import { createPublicClient, createWalletClient, http } from 'viem';
+import { mainnet } from 'viem/chains';
+
+// 注意：mainnet.id 是 1，但我们用 Tenderly Virtual Testnet 的 RPC
+// chain 对象保留 mainnet（地址相同），只换 RPC URL
+export const publicClient = createPublicClient({
+  chain: mainnet,
+  transport: http(process.env.TENDERLY_RPC_URL),
+});
+
+// walletClient 在前端用 wagmi 提供的 hook 获取，不在这里初始化
+```
+
+### 读取 ERC20 余额
+```typescript
+import { erc20Abi } from 'viem';
+
+const balance = await publicClient.readContract({
+  address: '0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0', // wstETH on mainnet
+  abi: erc20Abi,
+  functionName: 'balanceOf',
+  args: [userAddress],
+});
+```
+
+### 模拟交易（执行前必做）
+```typescript
+const { request } = await publicClient.simulateContract({
+  address: contractAddress,
+  abi: contractAbi,
+  functionName: 'someAction',
+  args: [...],
+  account: userAddress,
+});
+// request 可直接传给 walletClient.writeContract 执行
+```
+
+### 用户签名并发送交易（前端 wagmi 方式）
+```typescript
+import { useWriteContract } from 'wagmi';
+
+const { writeContract } = useWriteContract();
+writeContract({
+  address: contractAddress,
+  abi: contractAbi,
+  functionName: 'someAction',
+  args: [...],
+});
+```
+
+### Tenderly State Override（仅在 setup 脚本中）
+直接走 `eth_sendRawTransaction` 不行，要用 Tenderly 的 admin RPC 方法：
+```typescript
+import { http, createPublicClient } from 'viem';
+
+const tenderlyAdmin = createPublicClient({
+  transport: http(process.env.TENDERLY_ADMIN_RPC_URL),
+});
+
+// 用 tenderly_setErc20Balance 给地址 mint 代币
+await tenderlyAdmin.request({
+  method: 'tenderly_setErc20Balance',
+  params: [
+    wstethAddress,
+    [userAddress],
+    '0x2b5e3af16b1880000', // 50 wstETH in hex (with 18 decimals)
+  ],
+});
+```
+
+详细 Tenderly API 参考见 `docs/api-references/tenderly.md`。
+
+---
+
+## 环境变量
+
+`.env.local` 模板（NEVER commit；提供 `.env.example` 占位）：
+
+```bash
+# === LLM (newapi 网关或 Anthropic 官方) ===
+ANTHROPIC_API_KEY=sk-xxx
+ANTHROPIC_BASE_URL=https://your-newapi-gateway.com/v1   # 留空走官方
+ANTHROPIC_MODEL=claude-opus-4-5                          # 或网关支持的模型
+
+# === Tenderly ===
+TENDERLY_RPC_URL=https://virtual.mainnet.rpc.tenderly.co/xxx
+TENDERLY_ADMIN_RPC_URL=https://virtual.mainnet.rpc.tenderly.co/xxx  # 用于 State Override
+TENDERLY_ACCOUNT_SLUG=xxx
+TENDERLY_PROJECT_SLUG=xxx
+TENDERLY_ACCESS_KEY=xxx
+
+# === 外部数据 API ===
+DEBANK_API_KEY=xxx
+# DefiLlama 不需要 key
+
+# === 测试钱包（仅 Tenderly Virtual Testnet 用）===
+TEST_WALLET_ADDRESS=0xxx
+TEST_WALLET_PRIVATE_KEY=0xxx   # NEVER 在主网使用
+
+# === App ===
+NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=xxx   # RainbowKit 需要
+DATABASE_PATH=./data/position-guardian.db
+```
+
+### Claude API 客户端配置（适配 newapi）
+```typescript
+// lib/llm/client.ts
+import Anthropic from '@anthropic-ai/sdk';
+
+export const claude = new Anthropic({
+  apiKey: process.env.ANTHROPIC_API_KEY!,
+  baseURL: process.env.ANTHROPIC_BASE_URL || undefined,  // 留空走官方
+});
+```
+
+---
+
+## 关键命令
+
+```bash
+# 开发
+pnpm dev                    # 启动 Next.js dev server
+pnpm build                  # 生产构建（每次大改动后验证一次）
+pnpm lint                   # ESLint
+pnpm typecheck              # tsc --noEmit
+
+# 数据库
+pnpm db:init                # 初始化 SQLite schema
+pnpm db:reset               # 清空并重建
+
+# Tenderly 测试网
+pnpm testnet:setup          # 执行 scripts/setup-testnet.ts
+pnpm testnet:verify         # 验证测试钱包仓位是否如期
+
+# LLM 预热
+pnpm strategy:prewarm       # 为测试钱包预生成所有事件的策略矩阵
+```
+
+---
+
+## Demo 优先级 / 取舍标准
+
+主冲主赛道前三的策略下，时间紧张时按以下顺序砍功能：
+
+### 必须有（P0 — 缺一不可）
+1. 钱包连接 → 看到仓位列表
+2. 触发任一事件 → 看到针对该钱包的个性化简报
+3. 看到 3 套策略 → 选择并签名 → 真实交易上链（在 Tenderly Testnet）
+4. 5 分钟稳定演示，10 次重复均成功
+
+### 应该有（P1 — 主赛道前三需要）
+1. React Flow 拓扑图（哪怕静态版本）
+2. 5 个事件中至少 3 个有完整策略矩阵和不同的视觉表现
+3. "AI 推理过程" 折叠面板（展示 Claude tool_use 原始 input/output）
+4. 简报文案的可读性打磨（人工微调一遍 LLM 输出）
+
+### 可以砍（P2 — 时间不够先砍这些）
+1. 拓扑图的动画/glow 效果
+2. 5 个事件全部完整，可以演示 3 个
+3. 仓位变化时自动重新预热策略
+4. 市场数据实时刷新
+5. 生产级错误处理细节
+
+---
+
+## 工程纪律
+
+### Git Commit
+- 每完成一个 TASKS.md 任务立即 commit
+- **Commit message 规范见 `AGENTS.md`（唯一权威源）**：
+  格式 `type: [Txx ]Summary`，type ∈ feat/fix/docs/refactor/chore/test/perf/deps，
+  首词大写、英文、祈使句、gpg 签名、无 AI 署名。
+- refactor / deps 改动各自单独 commit（deps 的 body 写引入理由）。
+
+### Decision Log
+- 任何非平凡的设计选择，追加到 `docs/decisions.md`
+- 格式见该文件首部模板（context / 选择 / 理由 / 替代方案）
+- 决策一旦记录不要修改，要变更则追加新条目并标注"supersedes D-XXX"
+
+### Prompt 更新
+- 任何 LLM prompt 改动必须更新 `docs/prompts/` 下对应文件
+- 在 git commit message 中明确写 "prompt update"
+- 改完后必须用测试钱包验证一次，并把样例输出贴回 prompt 文档
+
+### TASKS.md 维护
+- 每个任务有四种状态：`[TODO]` / `[DOING]` / `[DONE]` / `[BLOCKED]`
+- 完成后追加"实现笔记"：关键文件、踩的坑、可能的后续优化
+- BLOCKED 状态必须写明阻塞原因
+
+---
+
+## 当前项目状态
+
+**Day 0**：CLAUDE.md 已写定，等待开始 Day 1 任务。
+
+接下来：
+1. 准备 `docs/data-contracts.md` 和 `docs/prompts/strategy-planner.md`（重要程度高于代码）
+2. 准备 `TASKS.md` 完整版
+3. 按 TASKS.md 开始执行
+
+---
+
+**首次会话开场建议**（提示用户怎么用这份文档）：
+> 阅读 `CLAUDE.md` 和 `TASKS.md`，然后告诉我你打算如何执行 T1.1，等我确认后再开始。
