@@ -42,3 +42,23 @@ refactor: T3.1 Extract position card into its own component
 deps: Add viem and wagmi
 docs: Add confirmed design spec
 ```
+
+# Local Dev Environment (this machine)
+
+- **Default shell**: fish — `/opt/homebrew/bin/fish` (v4.6.0). Interactive commands the
+  user runs are fish, not bash/zsh.
+- **Node**: managed by **nvm**, currently **v22.17.1** at
+  `/Users/huiyang/.local/share/nvm/v22.17.1/bin` (nvm dir is `~/.local/share/nvm`).
+- **npm** 10.9.2 · **pnpm** 10.33.1 (`/opt/homebrew/bin/pnpm`).
+
+## Running node/pnpm from non-interactive tool shells
+
+Agent tool shells do NOT load nvm (no fish profile / lazy-load), so `node` is missing
+from `PATH` by default. Prepend the nvm bin dir before any node/pnpm/npm/tsx command:
+
+```bash
+export PATH="/Users/huiyang/.local/share/nvm/v22.17.1/bin:$PATH"
+```
+
+If the nvm node version changes, update the path above.
+
