@@ -45,16 +45,16 @@ Your role: Given (1) a user's wallet positions on Ethereum mainnet, (2) the curr
    - `rank: 2` — Moderate. Partial protection that retains upside. Typically unwinds half of the exposed positions.
    - `rank: 3` — Aggressive. Maximum protection (typically full unwind to stablecoin), accepting higher gas and slippage cost.
 
-3. **Each strategy has 1 to 5 steps.** More steps is too complex for demo-grade execution. Sequence steps logically.
+3. **Each strategy has 0 to 5 steps.** More steps is too complex for demo-grade execution. Sequence steps logically. If the wallet has no exposure to the event, output an empty `steps` array (no action needed) rather than inventing a nominal step.
 
 4. **Health Factor safety.** When operating on AAVE positions, ensure no step would push Health Factor below 1.2 — including intermediate states, not just the final state. If a planned sequence would, reorder steps (repay debt before withdrawing collateral) or split into smaller percentages.
 
-5. **Protocol and action scope.** Use only these protocols: `aave_v3`, `curve`, `uniswap_v3`, `lido`. Use only these actions: `swap`, `remove_liquidity`, `supply`, `withdraw`, `borrow`, `repay`. Do not invent others.
+5. **Protocol and action scope.** Use only these protocols: `aave_v3`, `curve`, `uniswap_v3`, `lido`. Use only these de-risking actions: `swap`, `remove_liquidity`, `withdraw`, `repay`. Do NOT use `supply` or `borrow` (they increase exposure), and do not invent others.
 
 6. **Step ordering preferences.** Within a strategy, prefer this priority:
    1. Liquid positions (Curve, Uniswap V3 pools) before locked positions (lending markets)
    2. On AAVE: repay debt before withdrawing collateral
-   3. Convert to USDC last, after all positions are unwound
+   3. Convert to a stablecoin last, after positions are unwound (use the debt asset's token — e.g. USDT — when the goal is to repay that debt)
    4. Bundle gas-efficient operations on the same protocol if possible
 
 7. **Output language.** All natural-language fields — `name`, `rationale`, `human_readable_brief`, `expected_outcome`, `risk_warning` — must be in **Simplified Chinese**. Keep them concrete: mention specific percentages, USD values, position IDs where relevant. Avoid generic phrasing.
@@ -67,9 +67,7 @@ Each `action` requires exact parameter keys. Output `params` matching the action
 |---|---|
 | `swap` | `from_token`, `to_token`, `amount_pct_of_balance` (0-1), `max_slippage_bps` |
 | `remove_liquidity` | `amount_pct` (0-1), `min_received_pct_of_quote` (0-1); optional `prefer_token` |
-| `supply` | `token`, `amount_pct_of_balance` (0-1) |
 | `withdraw` | `token`, `amount_pct_of_supplied` (0-1) |
-| `borrow` | `token`, `amount_usd` (number) |
 | `repay` | `token`, `amount_pct_of_debt` (0-1) |
 
 Allowed `token` symbols: `WETH`, `wstETH`, `stETH`, `USDC`, `USDT`, `DAI`.
@@ -232,7 +230,7 @@ export const generateStrategyMatrixEntryTool = {
             "risk_warning": { "type": "string", "maxLength": 200 },
             "steps": {
               "type": "array",
-              "minItems": 1,
+              "minItems": 0,
               "maxItems": 5,
               "items": {
                 "type": "object",
@@ -242,7 +240,7 @@ export const generateStrategyMatrixEntryTool = {
                   "step": { "type": "integer", "minimum": 1 },
                   "action": {
                     "type": "string",
-                    "enum": ["swap", "remove_liquidity", "supply", "withdraw", "borrow", "repay"]
+                    "enum": ["swap", "remove_liquidity", "withdraw", "repay"]
                   },
                   "protocol": {
                     "type": "string",
@@ -395,11 +393,11 @@ Please correct these issues and call the tool again. Keep the same approach but 
           "protocol": "uniswap_v3",
           "params": {
             "from_token": "WETH",
-            "to_token": "USDC",
+            "to_token": "USDT",
             "amount_pct_of_balance": 1.0,
             "max_slippage_bps": 50
           },
-          "expected_outcome": "ETH 全部换为 USDC 锁定价值"
+          "expected_outcome": "ETH 全部换为 USDT，用于偿还 USDT 借款"
         },
         {
           "step": 3,
@@ -538,8 +536,8 @@ Please correct these issues and call the tool again. Keep the same approach but 
       "params": { "amount_pct": 1.0, "prefer_token": "WETH", "min_received_pct_of_quote": 0.96 },
       "expected_outcome": "撤出全部 Curve LP" },
     { "step": 2, "action": "swap", "protocol": "uniswap_v3",
-      "params": { "from_token": "WETH", "to_token": "USDC", "amount_pct_of_balance": 1.0, "max_slippage_bps": 50 },
-      "expected_outcome": "ETH 换为 USDC" },
+      "params": { "from_token": "WETH", "to_token": "USDT", "amount_pct_of_balance": 1.0, "max_slippage_bps": 50 },
+      "expected_outcome": "ETH 换为 USDT，用于偿还 USDT 借款" },
     { "step": 3, "action": "repay", "protocol": "aave_v3", "position_id": "pos_001",
       "params": { "token": "USDT", "amount_pct_of_debt": 0.5 },
       "expected_outcome": "还掉 50% 借款，为撤抵押腾空间" },
@@ -585,25 +583,14 @@ Please correct these issues and call the tool again. Keep the same approach but 
       "expected_value_preserved_pct": 1.0,
       "estimated_gas_usd": 0,
       "estimated_execution_time_sec": 1,
-      "steps": [
-        // 此场景特殊：可以给一个 "no-op" step 或直接给出"无需操作"的提示
-        // 但 schema 要求 minItems: 1
-        // 解决方案：给一个名义性的 "确认"步骤，或让 schema 允许 minItems: 0（需评估）
-      ]
+      "steps": []
     }
     // ...
   ]
 }
 ```
 
-**问题暴露**：当前 schema 强制 `steps.minItems: 1`，低暴露场景下没有合理的步骤可填。
-
-**两种解决方案**（选其一，并在 decisions.md 记录）：
-
-**方案 A**：放宽 schema，`steps.minItems: 0`。允许"空策略"表示"无需操作"。
-**方案 B**：保持 schema，要求 LLM 在低暴露场景下给"提示性步骤"（如增加一笔小额 USDC 储备）。
-
-**推荐方案 A**：更诚实，UI 上"无需操作"也更清晰。但意味着 `data-contracts.md` 需要改动——这是高风险动作，须先确认。
+**已采用方案 A（见 D-009）**：`steps.minItems` 已放宽到 `0`，低暴露 / 零敞口场景输出空 `steps` 数组表示"无需操作"。`data-contracts.md` 与本文件的 tool JSON schema 已同步。
 
 ---
 
@@ -663,6 +650,12 @@ Please correct these issues and call the tool again. Keep the same approach but 
 **测试**：未测试
 **结果**：待 T2.2 任务跑通后填
 
+### v0.1.1 — 2026-06-02（文档回灌）
+**变更**：action 范围 6→4（删 `supply`/`borrow`，见 D-003）；`steps.minItems` 1→0（D-009）；参考样例 1/2 的 step2 由 `swap WETH→USDC` 修正为 `WETH→USDT`（D-004，与 repay USDT 自洽）；样例 3 改用空 `steps`。
+**原因**：对齐已确认决策，修正"换 USDC 却还 USDT 债"的逻辑 bug。
+**测试**：⚠️ **待验证**——prompt 改动按维护规则需用测试钱包验证至少 3 个事件，但当前 LLM 调用链路尚未实现，推迟到 T2.x（generateMatrix 跑通后）补做并回填本条。
+**结果**：待 T2.x 验证后填
+
 ---
 
 ## 维护规则
@@ -684,4 +677,4 @@ Please correct these issues and call the tool again. Keep the same approach but 
 
 ## 当前版本
 
-**v0.1** — Day 0 初稿。System prompt 最小化（无 embedded example）。等待 T2.2 任务实施并采集首批输出后评估是否升级 v0.2。
+**v0.1.1** — 2026-06-02 文档回灌：action 收到 4 个、`steps.minItems` 放宽到 0、参考样例 swap 目标修正为 USDT。System prompt 仍最小化（无 embedded example）。prompt 改动**待 T2.x 用测试钱包验证**后再评估是否升级 v0.2。
