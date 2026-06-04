@@ -69,7 +69,7 @@ Hackathon 项目，72 小时单人开发，目标：AI Agent × Blockchain 主�
 | Agent 框架 | **手写 loop + Claude tool_use** | 拒绝 LangChain / ElizaOS，可控性优先 |
 | LLM API | **Claude API（兼容 baseURL 覆盖）** | 支持 newapi 网关 |
 | 本地链环境 | **Tenderly Virtual Testnet (fork mainnet)** | 状态持久化 + State Override，比 Anvil 在 demo 时稳定 |
-| 用户仓位数据 | **DeBank Cloud API** | 一个 API 拿到跨协议聚合仓位，省 1 天 |
+| 用户仓位数据 | **viem 直读 Tenderly RPC** | DeBank 看不到私有 fork 状态；直读链 100% 稳定（见 D-002）|
 | 协议状态数据 | **DefiLlama API** | TVL/利率/流动性数据全免费 |
 
 **反悔成本提示**：表中所有决策若要变更，须先在 `docs/decisions.md` 记录变更原因。
@@ -79,11 +79,11 @@ Hackathon 项目，72 小时单人开发，目标：AI Agent × Blockchain 主�
 ## 范围与目标链
 
 ### 目标链
-**Ethereum 主网（chain id 1）only**。
+**Ethereum 主网 only**（Tenderly fork mainnet，自定义 **chain id 7357**，见 D-011）。
 
 - 不做 L2（Base/Arbitrum/Optimism），不做跨链
 - 理由：主网协议密度最高（AAVE / Lido / Curve / Uniswap），评委对主网协议秒懂，省叙事成本
-- Tenderly Virtual Testnet 必须 fork mainnet，chain id 必须设为 1
+- Tenderly Virtual Testnet 必须 fork mainnet；chain id 用自定义 **7357**（不用 1，避免 MetaMask 与真实主网路由冲突，见 D-011）
 
 ### 故意不在范围内
 以下功能可能"看起来更好"，但**不要主动添加**（除非用户明确要求）：
@@ -133,6 +133,7 @@ Hackathon 项目，72 小时单人开发，目标：AI Agent × Blockchain 主�
    - AAVE V3：supply 50 wstETH + 50,000 USDC，borrow 80,000 USDT
    - Curve：在 wstETH/ETH 池注入 LP（约 $95K）
    - Uniswap V3：ETH/USDC 仓位（约 $162K）
+5. **预授权所有 spender**（D-005）：给 Curve 池 / Uniswap router / AAVE Pool 打满 approve，使 demo 现场执行 rank-1 只需签 3 笔动作交易、无 approve 弹窗
 
 具体脚本路径：`scripts/setup-testnet.ts`
 
@@ -181,7 +182,7 @@ Hackathon 项目，72 小时单人开发，目标：AI Agent × Blockchain 主�
 - ❌ 引入 LangChain / AutoGen / CrewAI / ElizaOS（手写 loop 200 行内搞定）
 - ❌ 自己起 Express/Fastify 后端（用 Next.js API Routes）
 - ❌ 用 Redis/BullMQ 做任务队列（用 setInterval + in-memory）
-- ❌ 写自己的链上 indexer（用 DeBank/DefiLlama）
+- ❌ 写自己的链上 indexer（仓位用 viem 直读 Tenderly RPC、协议数据用 DefiLlama）
 
 ### 代码层
 - ❌ 用 `any` 类型（TS strict 模式）
@@ -227,7 +228,7 @@ position-guardian/
 │   ├── types/                 # zod schema + 推导类型
 │   ├── llm/                   # Claude API 客户端 + agent loop
 │   ├── chain/                 # viem 客户端 + 交易构造
-│   ├── positions/             # DeBank/链上仓位查询
+│   ├── positions/             # 链上仓位查询（viem 直读）
 │   ├── strategy/              # 策略生成与执行
 │   ├── events/                # RiskEvent 触发与匹配
 │   ├── db/                    # SQLite 封装
@@ -339,16 +340,18 @@ ANTHROPIC_API_KEY=sk-xxx
 ANTHROPIC_BASE_URL=https://your-newapi-gateway.com/v1   # 留空走官方
 ANTHROPIC_MODEL=claude-opus-4-5                          # 或网关支持的模型
 
-# === Tenderly ===
-TENDERLY_RPC_URL=https://virtual.mainnet.rpc.tenderly.co/xxx
-TENDERLY_ADMIN_RPC_URL=https://virtual.mainnet.rpc.tenderly.co/xxx  # 用于 State Override
+# === Tenderly Virtual TestNet (fork mainnet, chain id 7357) ===
+TENDERLY_RPC_URL=https://virtual.mainnet.xx.rpc.tenderly.co/xxx          # Public RPC（前端/viem）
+TENDERLY_ADMIN_RPC_URL=https://virtual.mainnet.xx.rpc.tenderly.co/xxx    # Admin RPC（State Override / simulateBundle）
+TENDERLY_EXPLORER_URL=https://dashboard.tenderly.co/explorer/vnet/xxx    # 演示给评委看交易
+# 以下三项可选，仅 REST API fallback 用（核心流程走 Admin RPC，不需要）
 TENDERLY_ACCOUNT_SLUG=xxx
 TENDERLY_PROJECT_SLUG=xxx
 TENDERLY_ACCESS_KEY=xxx
 
 # === 外部数据 API ===
-DEBANK_API_KEY=xxx
-# DefiLlama 不需要 key
+# DeBank 已弃用（D-002，改 viem 直读 Tenderly RPC）
+# DefiLlama 不需要 key；市场数据用预录快照 data/market-snapshot.json
 
 # === 测试钱包（仅 Tenderly Virtual Testnet 用）===
 TEST_WALLET_ADDRESS=0xxx
@@ -448,12 +451,11 @@ pnpm strategy:prewarm       # 为测试钱包预生成所有事件的策略矩�
 
 ## 当前项目状态
 
-**Day 0**：CLAUDE.md 已写定，等待开始 Day 1 任务。
+**Day 0 — 准备阶段进行中。**
 
-接下来：
-1. 准备 `docs/data-contracts.md` 和 `docs/prompts/strategy-planner.md`（重要程度高于代码）
-2. 准备 `TASKS.md` 完整版
-3. 按 TASKS.md 开始执行
+- **已确认的实现决策见 `docs/decisions.md`（D-001…D-011，权威）**；整体设计见 `docs/superpowers/specs/2026-06-02-position-guardian-design.md`。本文件中与其冲突处以 decisions.md 为准。
+- 已完成：核心决策对齐、依赖安装（web3/LLM/DB/可视化）、Tenderly Virtual TestNet（chain id 7357）+ 全部 env 配置并验证、文档回灌（data-contracts / strategy-planner / risk-events）。
+- 进行中：文档回灌收尾（CLAUDE.md / TASKS.md），随后按 TASKS.md 执行 T1.x。
 
 ---
 
