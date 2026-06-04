@@ -37,7 +37,6 @@
 
 ### P.1 服务账户与 API Key 准备 — [TODO]
 - [ ] Anthropic API（通过 newapi 网关）— 拿到 key 和 base URL，测试一次能成功调用
-- [ ] DeBank Cloud API — 注册账户，申请 API key（可能需要 1-2 天审核，提前做）
 - [ ] Tenderly — 注册账户，创建 project，记下 account_slug / project_slug / access_key
 - [ ] WalletConnect Cloud — 创建项目，拿到 NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID
 - [ ] 准备一个全新的测试钱包私钥（用 `cast wallet new` 或 metamask 离线生成；**绝不与主网真钱包重合**）
@@ -82,8 +81,9 @@
   pnpm add @anthropic-ai/sdk zod zod-to-json-schema
   pnpm add better-sqlite3
   pnpm add @xyflow/react
-  pnpm add -D @types/better-sqlite3
+  pnpm add -D @types/better-sqlite3 tsx
   ```
+  > ✅ **依赖已安装**（commit `deps:`）。wagmi 钉在 **v2**（`pnpm add wagmi@2`）以匹配 RainbowKit 2.2.11 的 peer；新增脚本运行器 `tsx`。`.env.local` 已配齐并验证可用。
 - shadcn/ui 初始化：`pnpm dlx shadcn@latest init` 后装常用组件 `button card dialog alert badge skeleton`
 - 配置 `tsconfig.json` strict 模式，禁用 any
 - 创建目录结构（按 CLAUDE.md 中的 `lib/types`, `lib/chain`, `lib/llm` 等）
@@ -166,9 +166,10 @@
    - add_liquidity 到 Curve（剩余 wstETH + 部分 ETH）
    - approve Uniswap V3 NonfungiblePositionManager
    - mint LP 仓位到 Uniswap V3（剩余 ETH + USDC）
+3. **预授权 demo 执行用的 spender**（D-005）：approve Uniswap SwapRouter02、AAVE Pool、Curve wstETH/ETH 池，使现场 rank-1 只签 3 笔动作、无 approve 弹窗
 
 **Part C — 验证脚本**（`scripts/verify-positions.ts`）：
-- 用 DeBank API 拉测试钱包仓位
+- 用 **viem 直读链**拉测试钱包仓位（不用 DeBank，D-002）
 - 与预期对比，输出差异
 
 **完成标准**：
@@ -180,7 +181,7 @@
 **输出物**：`lib/chain/tenderly.ts`、`scripts/setup-testnet.ts`、`scripts/verify-positions.ts`
 
 **风险与备选**：
-- **风险 A**：DeBank 对 Tenderly Virtual Testnet 可能不识别（它认 RPC 而非真实链）。备选：手写一个 `lib/positions/fetchFromChain.ts` 直接读链上仓位（成本 +2h）。**建议第一天结束前测一次 DeBank 是否能工作，不行立即切备选**。
+- **已决策（D-002）**：仓位读取直接用 viem 读 Tenderly RPC（`lib/positions/fetchFromChain.ts`），不用 DeBank（DeBank 看不到私有 fork 状态）。无需再测 DeBank。
 - **风险 B**：Curve 的 LP 添加涉及具体池合约和参数，对 viem 不熟者容易写错。备选：仅在 Uniswap V3 建仓，省略 Curve，把 wstETH 留在钱包作 idle balance。这样仍能演示大部分逻辑。
 
 **实现笔记**：
@@ -193,9 +194,9 @@
 **依赖**：T1.3
 
 **实施内容**：
-- 配置 wagmi config（`lib/chain/wagmi.ts`），chain 用 `mainnet` 但 RPC URL 指向 Tenderly Virtual Testnet
+- 配置 wagmi config（`lib/chain/wagmi.ts`）：定义**自定义 chain 对象（id 7357，D-011）**，RPC URL 指向 Tenderly Virtual TestNet（不用 viem 的 `mainnet` 对象，否则 chainId 不符会报错）
 - RainbowKit 配置 + 顶部 nav 加 ConnectButton
-- 实现 `lib/positions/fetchFromDeBank.ts`（或备选 `fetchFromChain.ts`）
+- 实现 `lib/positions/fetchFromChain.ts`（viem 直读链，D-002）
   - 输入：wallet address
   - 输出：`WalletPositions`（用 schema 校验）
   - 失败时返回友好错误
@@ -211,7 +212,7 @@
 
 **输出物**：钱包连接 + 仓位读取全链路
 
-**风险与备选**：MetaMask 添加 Custom Network（Tenderly Virtual Testnet 的 chain id 是 1 但 RPC 不同），需要用户手动配置。提前在 README 写好配置指南。
+**风险与备选**：MetaMask 需添加 Tenderly 自定义网络（chain id 7357 + Tenderly RPC）。dapp 可用 `wallet_addEthereumChain` 引导添加；README 也写好手动配置指南。
 
 **实现笔记**：
 
@@ -269,7 +270,7 @@
 **实施内容**：
 - `lib/strategy/generateMatrix.ts`：实现单事件策略生成
   - 输入：`(WalletPositions, MarketContext, RiskEventDef)`
-  - 调用 Claude API（使用 docs/prompts/strategy-planner.md 中的 system prompt v0.1）
+  - 调用 Claude API（使用 docs/prompts/strategy-planner.md 中的 system prompt v0.1.1）
   - 用 `parseLlmOutput(StrategyMatrixEntrySchema, ...)` 校验
   - 失败时把 zod 错误反馈给 LLM，最多重试 2 次（共 3 次调用）
   - 成功返回 `StrategyMatrixEntry`，失败返回 null（外层决定怎么处理）
@@ -278,6 +279,7 @@
 
 **完成标准**：
 - [ ] 用测试钱包的真实仓位 + `evt_wsteth_depeg` 跑一次，得到合法 `StrategyMatrixEntry`
+- [ ] **黄金路径 fixture（D-004）**：人工核对该 depeg entry 的 rank-1 `amount_pct` 能干净解析成 calldata 且 HF 安全，冻结为执行层单测的黄金样本
 - [ ] 输出的 3 个 strategies 在 rationale 上有可读的区分度（人工判断）
 - [ ] 故意传入"会失败"的输入测试重试逻辑（如临时改 schema 让 LLM 输出不合规）
 - [ ] 平均单次调用耗时 < 15 秒
@@ -307,6 +309,7 @@
 - API Route `/api/strategies/prewarm`（POST，触发预热）
 - API Route `/api/strategies/[wallet]/[event_id]`（GET，取缓存）
 - 命令行脚本 `pnpm strategy:prewarm <wallet>`
+- **预热严格离线（D-007）**：demo 现场零 LLM 调用，全走赛前生成的缓存；黄金路径那条 entry 冻结（D-004）后再验证一次仍可执行
 
 **完成标准**：
 - [ ] `pnpm strategy:prewarm <test_wallet>` 5 个事件全部生成成功
@@ -351,7 +354,7 @@
 
 ---
 
-### T2.4 - 执行层 · 策略转交易（6 个 action） — [TODO]
+### T2.4 - 执行层 · 策略转交易（4 个 action） — [TODO]
 
 **估时**：4 小时  
 **依赖**：T2.1
@@ -360,7 +363,7 @@
 - `lib/chain/actions/`：每个 action 一个文件
   - `swap.ts` — Uniswap V3 swap（用 SwapRouter02）
   - `removeLiquidity.ts` — Curve（仅 wstETH/ETH 池），或 Uniswap V3 NFT decrease
-  - `supply.ts` / `withdraw.ts` / `borrow.ts` / `repay.ts` — AAVE V3 Pool 合约
+  - `withdraw.ts` / `repay.ts` — AAVE V3 Pool 合约（仅这 2 个；supply/borrow 已删，D-003）
 - 每个 action 函数签名统一：
   ```typescript
   function buildXxx(
@@ -372,7 +375,7 @@
 - `lib/strategy/buildExecution.ts`：把整个 `Strategy` 转为有序的 `TransactionRequest[]`
 
 **完成标准**：
-- [ ] 6 个 action 函数全部实现并通过最小化单元测试（hardcoded 输入 → 期望 calldata）
+- [ ] 4 个 action 函数全部实现并通过最小化单元测试（hardcoded 输入 → 期望 calldata）
 - [ ] 端到端：传入参考样例 1 的 rank-1 strategy，能生成有序的 4 笔 TransactionRequest
 - [ ] 所有 calldata 用 `publicClient.simulateContract()` 模拟成功
 
@@ -403,12 +406,12 @@
 
 **完成标准**：
 - [ ] 模拟参考样例 1 的 rank-1 全部 4 步成功
-- [ ] 故意构造一个会失败的 strategy（如 supply 不存在的 token），返回明确 error
+- [ ] 故意构造一个会失败的 strategy（如 withdraw 超过 supplied 量），返回明确 error
 - [ ] gas 估算与实际链上执行相差 < 20%
 
 **输出物**：模拟与预演链路
 
-**风险与备选**：`tenderly_simulateBundle` 是 admin RPC，需要正确认证。若失败，降级为依次 `eth_call`，无法准确建模上一步 state changes 对下一步的影响 —— 接受这个局限性，在 demo 时仅模拟第一步。
+**风险与备选**（D-006）：模拟**非阻塞**——`tenderly_simulateBundle` 成功则展示真实 asset_changes/gas；失败/超时则**自动退化展示策略自带估计值**，用户照常签名、黄金路径不中断。simulateBundle 认证/稳定性有问题时，再降级为依次 `eth_call`（无法精确建模跨步 state change，可接受）。
 
 **实现笔记**：
 
@@ -683,8 +686,8 @@
 ### 高概率风险
 | 风险 | 应对 | 触发时间 |
 |---|---|---|
-| DeBank 不支持 Tenderly Virtual Testnet | 切自建 fetchFromChain.ts（+2h） | Day 1 T1.3 |
-| newapi 网关不完全兼容 tool_use | 切 JSON mode（修改 prompt 解析逻辑，+3h） | Day 1 T1.5 |
+| ~~DeBank 不支持 Tenderly~~（已决策 viem 直读，D-002）| fetchFromChain 为主路径，无需 DeBank | ✅ 已解决 |
+| ~~newapi 网关不兼容 tool_use~~（已验证支持，`stop_reason=tool_use`）| 无需降级 JSON mode | ✅ 已解决 |
 | LLM 输出策略区分度差 | 升级 prompt v0.1 → v0.2（+1h；高风险动作需确认） | Day 2 T2.1 |
 | Curve LP 撤出失败 | 范围缩到只支持 Uniswap V3 swap | Day 2 T2.4 |
 | React Flow 学习时间超预期 | 降级静态 SVG（损失交互，保留视觉） | Day 3 T3.4 |
@@ -711,6 +714,6 @@ Day 2 是最重的一天，建议 Day 1 提前结束（争取在第 22 小时完
 
 ## 当前状态
 
-**Day 0 — Pre-flight 阶段**。所有任务状态为 `[TODO]`。
+**Day 0 — Pre-flight 基本完成。** 服务账户 / Tenderly vnet（chain id 7357）/ 全部 env / 依赖均已就绪并验证（网关 `tool_use` 已确认支持）。文档回灌（decisions / risk-events / data-contracts / strategy-planner / CLAUDE.md / 本文件）已完成。
 
-下一步：执行 Day 0 Checklist 中的 P.1-P.4。完成后告知用户，准备启动 T1.1。
+下一步：开始 **T1.1 剩余项**（shadcn 组件、`lib/` 目录结构、strict tsconfig 核验、`.env.example`），再按序推进 T1.2…。
