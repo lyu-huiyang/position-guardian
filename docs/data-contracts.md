@@ -69,8 +69,8 @@ export type UnixTimestamp = z.infer<typeof UnixTimestampSchema>;
 export const PercentageSchema = z.number().min(0).max(1);
 export type Percentage = z.infer<typeof PercentageSchema>;
 
-// 链 ID（项目只支持主网）
-export const ChainIdSchema = z.literal(1);
+// 链 ID — fork mainnet，但用自定义 chain id 7357（D-011，避免 MetaMask 与真实主网路由冲突）
+export const ChainIdSchema = z.literal(7357);
 export type ChainId = z.infer<typeof ChainIdSchema>;
 
 // API 响应统一包装
@@ -216,7 +216,7 @@ export type WalletPositions = z.infer<typeof WalletPositionsSchema>;
 {
   "wallet": "0x1234567890abcdef1234567890abcdef12345678",
   "fetched_at": 1735300000,
-  "chain_id": 1,
+  "chain_id": 7357,
   "total_value_usd": 487000,
   "idle_balances": [
     {
@@ -231,7 +231,7 @@ export type WalletPositions = z.infer<typeof WalletPositionsSchema>;
       "id": "pos_001",
       "type": "lending",
       "protocol": "aave_v3",
-      "chain_id": 1,
+      "chain_id": 7357,
       "supplied": [
         {
           "symbol": "wstETH",
@@ -263,7 +263,7 @@ export type WalletPositions = z.infer<typeof WalletPositionsSchema>;
       "id": "pos_002",
       "type": "lp_v2",
       "protocol": "curve",
-      "chain_id": 1,
+      "chain_id": 7357,
       "pool_address": "0x828b154032950C8ff7CF8085D841723Db2696056",
       "pool_name": "wstETH/ETH",
       "lp_token_balance": 12.5,
@@ -274,7 +274,7 @@ export type WalletPositions = z.infer<typeof WalletPositionsSchema>;
       "id": "pos_003",
       "type": "lp_v3",
       "protocol": "uniswap_v3",
-      "chain_id": 1,
+      "chain_id": 7357,
       "token_id": 789012,
       "pool_address": "0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640",
       "token0": "USDC",
@@ -424,12 +424,12 @@ import { RiskEventIdSchema, SeveritySchema } from './events';
 import { AddressSchema, UnixTimestampSchema, PercentageSchema } from './common';
 
 // === Action 枚举（项目内可执行的链上动作）===
+// 仅 4 个避险（降敞口）动作，见 D-003。supply/borrow 是加敞口方向，
+// 已从枚举删除，使 LLM 物理上无法产出；执行层也只实现这 4 个。
 export const StrategyActionSchema = z.enum([
   'swap',              // Uniswap V3 swap
   'remove_liquidity',  // Curve / Uniswap V3 撤 LP
-  'supply',            // AAVE supply
   'withdraw',          // AAVE withdraw（撤抵押）
-  'borrow',            // AAVE borrow
   'repay',             // AAVE 还款
 ]);
 export type StrategyAction = z.infer<typeof StrategyActionSchema>;
@@ -457,7 +457,7 @@ export const StrategySchema = z.object({
   rank: z.number().int().min(1).max(3),     // 1 最稳健，3 最激进
   name: z.string().max(40),                 // 显示用，如"稳健撤退"
   rationale: z.string().max(200),           // 选择此策略的核心理由
-  steps: z.array(StrategyStepSchema).min(1).max(5),
+  steps: z.array(StrategyStepSchema).min(0).max(5),  // min(0)：零敞口场景允许空 steps（D-009）
   expected_value_preserved_pct: PercentageSchema,  // 估计保值率
   estimated_gas_usd: z.number().nonnegative(),
   estimated_execution_time_sec: z.number().int().positive(),
@@ -530,11 +530,11 @@ export type StrategyMatrix = z.infer<typeof StrategyMatrixSchema>;
           "protocol": "uniswap_v3",
           "params": {
             "from_token": "WETH",
-            "to_token": "USDC",
+            "to_token": "USDT",
             "amount_pct_of_balance": 1.0,
             "max_slippage_bps": 50
           },
-          "expected_outcome": "ETH 换成 USDC 锁定价值"
+          "expected_outcome": "ETH 换成 USDT，用于偿还 USDT 借款"
         },
         {
           "step": 3,
@@ -656,23 +656,11 @@ export type StrategyMatrix = z.infer<typeof StrategyMatrixSchema>;
 | `prefer_token` | TokenSymbol | ✗ | 偏好提取的代币（Curve 单边撤出时用） |
 | `min_received_pct_of_quote` | number (0-1) | ✓ | 滑点保护，建议 ≥ 0.95 |
 
-### `supply`
-| key | 类型 | 必填 | 说明 |
-|---|---|---|---|
-| `token` | TokenSymbol | ✓ | |
-| `amount_pct_of_balance` | number (0-1) | ✓ | 钱包余额的比例 |
-
 ### `withdraw`
 | key | 类型 | 必填 | 说明 |
 |---|---|---|---|
 | `token` | TokenSymbol | ✓ | |
 | `amount_pct_of_supplied` | number (0-1) | ✓ | 当前 supply 量的比例 |
-
-### `borrow`
-| key | 类型 | 必填 | 说明 |
-|---|---|---|---|
-| `token` | TokenSymbol | ✓ | |
-| `amount_usd` | number | ✓ | 借出的 USD 等值（不用 pct，因为没有"借多少"的基准） |
 
 ### `repay`
 | key | 类型 | 必填 | 说明 |
@@ -775,5 +763,8 @@ export function parseLlmOutput<T extends z.ZodTypeAny>(
 ---
 
 ## 当前版本
+
+**v0.2** — 2026-06-02 文档回灌。锁定到 5 个 RiskEvent + **4 个 StrategyAction**（删 supply/borrow，D-003）+ 3 种 Position type。`StrategySchema.steps` 放宽到 `min(0)`（D-009）；rank-1 示例 swap 目标修正为 USDT（D-004）；`chain_id` 改为 7357（D-011，见下）。
+> Schema 已变更：现存 `strategy_cache` 需运行 `pnpm db:reset` 失效旧缓存（目前尚无 DB，仅记录规则）。
 
 **v0.1** — Day 0 初稿。锁定到 5 个 RiskEvent + 6 个 StrategyAction + 3 种 Position type。
