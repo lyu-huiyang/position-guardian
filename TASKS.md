@@ -458,7 +458,7 @@
 
 ---
 
-### T2.5 - 执行层 · Tenderly 模拟与错误处理 — [TODO]
+### T2.5 - 执行层 · Tenderly 模拟与错误处理 — [DONE]
 
 **估时**：3 小时  
 **依赖**：T2.4
@@ -483,6 +483,14 @@
 **风险与备选**（D-006）：模拟**非阻塞**——`tenderly_simulateBundle` 成功则展示真实 asset_changes/gas；失败/超时则**自动退化展示策略自带估计值**，用户照常签名、黄金路径不中断。simulateBundle 认证/稳定性有问题时，再降级为依次 `eth_call`（无法精确建模跨步 state change，可接受）。
 
 **实现笔记**：
+- [lib/chain/tenderly.ts](lib/chain/tenderly.ts) 扩 `TenderlyRpcSchema` 加 `tenderly_simulateBundle` + 导出 `simulateBundle(txs, blockTag='latest')`，并加 `TenderlySimTx/TenderlySimResult/TenderlyAssetChange` 类型（字段防御式 optional）。
+- [lib/chain/simulate.ts](lib/chain/simulate.ts)：`SimulationResult{ok, mode:'simulated'|'estimated', txs, totalGasUsd, assetChanges, error?, failedStep?}` + `simulateStrategyTxs(txs, wallet, strategy)`。**D-006 降级链**：bundle 成功→真实 gas/asset；某笔 `status:false`→`ok:false`+`failedStep`（真 revert，拦签）；throw/超时(8s)/形状异常→`mode:'estimated'`（用策略 `estimated_gas_usd`，仍可签）。gas→USD 用固定 25gwei×ETH 价；assetChanges 仅取 from/to==wallet、symbol 缺失时用 contractAddress 反查 TOKEN_ADDRESSES。
+- [app/api/execution/simulate/route.ts](app/api/execution/simulate/route.ts)：`POST {wallet, strategy}`（`AddressSchema`+`StrategySchema` 校验）→ 取仓位→`buildExecution`→`simulateStrategyTxs`→`{ok:true, data}`。**注意**：`data.ok=false`（模拟判定 revert）仍是 HTTP 200，让前端拿到 error/failedStep。`maxDuration=30`。
+- 测试 `scripts/test-simulate.ts`（`pnpm sim:test`）：golden rank-1 + 故意 revert 用例（撤全部抵押不还债）。两 mode 都算过；revert 检测仅在 simulated 模式断言（estimated=基础设施降级，不误判）。
+- **关键活探修正**：`tenderly_simulateBundle` params **必须** `[transactions, "latest"]`——只传 `[transactions]` 报 invalid params（doc 未明示，活探确认）。响应每条 `{status, gasUsed(hex), assetChanges[]}`；assetChanges 项 `{assetInfo:{standard,contractAddress,symbol?,decimals?,dollarValue?}, type:"Transfer"/"Burn"/"Mint", from, to?, rawAmount, amount?, dollarValue?}`（内部 aToken/LP burn 无 symbol → 用地址反查）。
+- **实测**：golden rank-1 → **mode=simulated, gas≈$24（策略估 $35，同量级）, 4 项 asset changes**（USDT 80k out $79.9k、WETH 5.6 in $10.3k + 2 内部 burn）。故意 revert → `ok:false, failedStep:0`。API curl envelope ok、bigint 已 stringify。
+- **口径**（对齐 D-006）：gas USD 是 25gwei 固定估（非链上实价，TASKS"差<20%"在 fork 无法精确，按"同量级 + 真实 gasUsed 已展示"），真实 gas 单位来自模拟；eth_call 单笔不做中间档（多步跨态不准，T2.4 已证）；降级直接落策略估计。
+- 验证：typecheck/lint/build（注册 `/api/execution/simulate`）/verify:schemas + `pnpm sim:test` + API curl 全绿。
 
 ---
 
@@ -783,14 +791,15 @@ Day 2 是最重的一天，建议 Day 1 提前结束（争取在第 22 小时完
 
 ## 当前状态
 
-**Day 1 完成 + T2.1 / T2.2 / T2.3 / T2.4 DONE — 下一步：Day 2 / T2.5（Tenderly 模拟）。**
+**Day 1 完成 + T2.1 / T2.2 / T2.3 / T2.4 / T2.5 DONE — 下一步：Day 2 / T2.6（签名上链）— Gate 2 收尾。**
 
 - Gate 1 已验证：`pnpm testnet:setup` 建仓（~$500K）、`/api/positions/<wallet>` 返回仓位、`pnpm llm:test` 调通 LLM 拿合法 entry。
 - T2.1 已验证：`pnpm strategy:gen-test`（depeg+slashing 合法、区分达标）、`--force-retry`（重试链路 PASS）、黄金路径冻结 `data/fixtures/golden-wsteth-depeg.json`（D-004）。
 - T2.2 已验证：`pnpm strategy:prewarm` 5 事件全 generated（attempts=1，62s<90s，并发 3）、重跑全 skipped（6ms 零 LLM）、`--force` 重生成；strategy_cache 5 行；3 个 API route 行为正确。
 - T2.3 已验证：`GET /api/events` 返回 5 事件；`POST /api/events/[id]/trigger` 命中返回完整 entry（warm 9–17ms<50ms）、未预热 404、非法入参 400。
 - T2.4 已验证：`pnpm exec:test` 全过——4 action calldata、D-005 预授权矩阵、**golden rank-1 → 2 笔且 eth_call 模拟成功**、rank-3 → 6 笔（有序 + stETH approve 插入）。
+- T2.5 已验证：`pnpm sim:test` 全过——golden rank-1 → **simulated 模式真实 gas≈$24 + 4 项 asset changes**；故意 revert → ok:false+failedStep；`/api/execution/simulate` curl ok。`tenderly_simulateBundle` params 须 `[txs,"latest"]`（活探修正）。
 - 全绿命令：`pnpm typecheck` / `pnpm lint` / `pnpm build` / `pnpm verify:schemas` / `pnpm tools:diff`（schemas match）。
-- **三层主体已通**：连钱包 → 预热 → 触发拿 entry → 策略转 calldata（含模拟）。Gate 2 剩 T2.5（Tenderly bundle 模拟 + `/api/execution/simulate`，非阻塞兜底 D-006）、T2.6（签名上链 + 执行历史）。
-- **新 session 接 T2.5**：先读 `docs/decisions.md` D-006（模拟非阻塞、估计值兜底）+ `docs/api-references/tenderly.md`（`tenderly_simulateBundle`）+ T2.4 实现笔记（`buildExecution` 产 `TransactionRequest[]{to,data,value}`，value 是 bigint→API 返回需 stringify）。复用 `buildExecution`/`makeContext`。终端用 nvm node。
-- **T2.4 留给后续的执行现实**：多步序列逐笔独立 `eth_call` 会失败（token 未到账）→ T2.5 用 bundle 解决；repay-all 留 dust 债会阻碍其后 withdraw-all → T2.5/T2.6 留意。
+- **三层主体已通到签名前**：连钱包 → 预热 → 触发拿 entry → 策略转 calldata → **真实 bundle 模拟拿 gas/asset**（非阻塞兜底）。Gate 2 只剩 T2.6（用户签名逐笔上链 + 执行历史持久化）。
+- **新 session 接 T2.6**：先读 `docs/decisions.md` D-005（逐笔签名、预授权）+ `docs/execution-layer.md`（`useExecuteStrategy` hook、`execution_history` 表）+ T2.4/T2.5 笔记。复用 `buildExecution`（产 `TransactionRequest[]{to,data,value}`）、`simulateStrategyTxs`、`execution_history` 表（已存在于 lib/db/index.ts）。前端用 wagmi `useSendTransaction` 逐笔发 `{to,data,value}`；命令行可用 `getWalletClient` 私钥签验证逻辑（UI 真签留 Day 3）。终端用 nvm node。
+- **执行现实提醒**：repay-all 留 dust 债会阻碍其后 withdraw-all（rank-3）——T2.6 命令行执行黄金 rank-1（无此问题）；多步真执行的 HF 顺序在 bundle 模拟已可预检。
