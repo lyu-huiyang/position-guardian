@@ -14,6 +14,7 @@ import {
   UNIV3_NPM_ABI,
 } from '@/lib/chain/abis';
 import { PRICE_USD } from '@/lib/chain/prices';
+import { logger } from '@/lib/logger';
 import {
   parseOrThrow,
   WalletPositionsSchema,
@@ -186,7 +187,10 @@ function estimateUniV3Usd(
   const value =
     usd(token0, amount0 / 10 ** DECIMALS[token0]) + usd(token1, amount1 / 10 ** DECIMALS[token1]);
   // Sanity clamp: display value must be a sane non-negative number.
-  if (!Number.isFinite(value) || value < 0 || value > 1e9) return 0;
+  if (!Number.isFinite(value) || value < 0 || value > 1e9) {
+    logger.warn('fetchFromChain', `UniV3 value estimate out of range (${value}); reporting 0`);
+    return 0;
+  }
   return value;
 }
 
@@ -243,11 +247,24 @@ async function readUniV3(owner: Address): Promise<LpV3Position | null> {
   };
 }
 
+/** Run a read; on failure log and return null so one RPC blip can't blank the dashboard. */
+async function safeRead<T>(label: string, fn: () => Promise<T | null>): Promise<T | null> {
+  try {
+    return await fn();
+  } catch (err) {
+    logger.warn('fetchFromChain', `${label} read failed, omitting: ${String(err)}`);
+    return null;
+  }
+}
+
 export async function fetchFromChain(wallet: Address): Promise<WalletPositions> {
+  // Idle ERC20 balances. Note: the borrowed USDT sits here and nets against the
+  // AAVE debt already subtracted from the lending position's value_usd, so the
+  // wallet total is economically correct (borrow does not inflate net worth).
   const idleBalances: TokenAmount[] = [];
   let idleUsd = 0;
   for (const sym of IDLE_TOKENS) {
-    const bal = await erc20Balance(sym, wallet);
+    const bal = (await safeRead(`idle ${sym}`, () => erc20Balance(sym, wallet))) ?? 0;
     if (bal > DUST) {
       idleBalances.push(tokenAmount(sym, bal));
       idleUsd += usd(sym, bal);
@@ -255,9 +272,9 @@ export async function fetchFromChain(wallet: Address): Promise<WalletPositions> 
   }
 
   const [lending, curve, univ3] = await Promise.all([
-    readLending(wallet),
-    readCurve(wallet),
-    readUniV3(wallet),
+    safeRead('aave', () => readLending(wallet)),
+    safeRead('curve', () => readCurve(wallet)),
+    safeRead('univ3', () => readUniV3(wallet)),
   ]);
   const positions: Position[] = [lending, curve, univ3].filter(
     (p): p is Position => p !== null

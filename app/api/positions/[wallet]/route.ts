@@ -15,7 +15,8 @@ export async function GET(
   if (!parsed.success) {
     return NextResponse.json({ ok: false, error: 'invalid wallet address' }, { status: 400 });
   }
-  const address = parsed.data as `0x${string}`;
+  // Normalize to lowercase so the address, cache key, and stored wallet agree.
+  const address = parsed.data.toLowerCase() as `0x${string}`;
   try {
     const cached = getCachedPositions(address);
     if (cached) return NextResponse.json({ ok: true, data: cached });

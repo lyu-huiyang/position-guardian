@@ -5,6 +5,7 @@
  */
 import type { ZodTypeAny } from 'zod';
 import { WalletPositionsSchema, StrategyMatrixEntrySchema } from '@/lib/types';
+import { logger } from '@/lib/logger';
 
 // --- docs/data-contracts.md §3 WalletPositions 示例 ---
 const walletPositionsExample: unknown = {
@@ -221,19 +222,19 @@ let failed = 0;
 for (const c of cases) {
   const result = c.schema.safeParse(c.data);
   if (result.success) {
-    console.log(`✓ ${c.name}`);
+    logger.info('verify-schemas', `✓ ${c.name}`);
   } else {
     failed++;
-    console.error(`✗ ${c.name}`);
+    logger.error('verify-schemas', `✗ ${c.name}`);
     for (const issue of result.error.issues) {
-      console.error(`    ${issue.path.join('.')}: ${issue.message}`);
+      logger.error('verify-schemas', `    ${issue.path.join('.')}: ${issue.message}`);
     }
   }
 }
 
 if (failed > 0) {
-  console.error(`\n${failed} example(s) failed schema validation.`);
+  logger.error('verify-schemas', `${failed} example(s) failed schema validation.`);
   process.exit(1);
 }
 
-console.log('All examples pass');
+logger.info('verify-schemas', 'All examples pass');

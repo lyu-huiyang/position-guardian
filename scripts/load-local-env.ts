@@ -19,6 +19,8 @@ try {
       (value.startsWith("'") && value.endsWith("'"))
     ) {
       value = value.slice(1, -1);
+    } else {
+      value = value.replace(/\s+#.*$/, ''); // strip inline comment for unquoted values
     }
     process.env[match[1]] = value;
   }

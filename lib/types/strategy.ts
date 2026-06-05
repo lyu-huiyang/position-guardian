@@ -23,7 +23,7 @@ export const StrategyStepSchema = z.object({
   protocol: ProtocolSchema,
   position_id: z.string().optional(), // 如果是基于已有仓位的操作
   params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
-  expected_outcome: z.string(), // 人类可读，给 UI 展示
+  expected_outcome: z.string().max(100), // 人类可读，给 UI 展示
 });
 export type StrategyStep = z.infer<typeof StrategyStepSchema>;
 

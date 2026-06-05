@@ -5,11 +5,7 @@ import { useAccount } from 'wagmi';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import type { WalletPositions } from '@/lib/types';
-
-type PositionsResponse =
-  | { ok: true; data: WalletPositions }
-  | { ok: false; error: string };
+import { ApiResponseSchema, WalletPositionsSchema, type WalletPositions } from '@/lib/types';
 
 export default function Page() {
   const { address, isConnected } = useAccount();
@@ -23,9 +19,10 @@ export default function Page() {
     enabled: Boolean(address),
     queryFn: async (): Promise<WalletPositions> => {
       const res = await fetch(`/api/positions/${address}`);
-      const json = (await res.json()) as PositionsResponse;
-      if (!json.ok) throw new Error(json.error);
-      return json.data;
+      const parsed = ApiResponseSchema(WalletPositionsSchema).safeParse(await res.json());
+      if (!parsed.success) throw new Error('invalid API response shape');
+      if (!parsed.data.ok) throw new Error(parsed.data.error);
+      return parsed.data.data;
     },
   });
 
