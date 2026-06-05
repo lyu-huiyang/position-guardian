@@ -3,17 +3,13 @@
  * PERSISTENT (no TTL): they are baked before the demo and must survive it
  * (D-007). The signal layer reads them in <50ms on event trigger.
  */
-import { getDb } from './index';
+import { getDb, nowSec } from './index';
 import {
   parseOrThrow,
   StrategyMatrixEntrySchema,
   type StrategyMatrixEntry,
   type RiskEventId,
 } from '@/lib/types';
-
-function now(): number {
-  return Math.floor(Date.now() / 1000);
-}
 
 export interface CachedStrategy {
   entry: StrategyMatrixEntry;
@@ -44,7 +40,7 @@ export function setCachedStrategy(
     .prepare(
       'INSERT OR REPLACE INTO strategy_cache (wallet, event_id, matrix_entry_json, generated_at) VALUES (?, ?, ?, ?)'
     )
-    .run(wallet.toLowerCase(), eventId, JSON.stringify(entry), now());
+    .run(wallet.toLowerCase(), eventId, JSON.stringify(entry), nowSec());
 }
 
 /** All cached entries for a wallet (signal layer / UI listing). */

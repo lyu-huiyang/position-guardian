@@ -16,15 +16,9 @@ import { buildExecution, makeContext } from '@/lib/strategy/buildExecution';
 import { simulateStrategyTxs } from '@/lib/chain/simulate';
 import { parseOrThrow, StrategyMatrixEntrySchema, type Strategy } from '@/lib/types';
 import { logger } from '@/lib/logger';
+import { makeChecker } from './test-util';
 
-let failed = 0;
-function check(name: string, cond: boolean, detail = ''): void {
-  if (cond) logger.info('sim-test', `✓ ${name}`);
-  else {
-    failed++;
-    logger.error('sim-test', `✗ ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
+const { check, failedCount } = makeChecker('sim-test');
 
 const FAIL_STRATEGY: Strategy = {
   rank: 1,
@@ -85,8 +79,8 @@ async function main(): Promise<void> {
     logger.warn('sim-test', 'Tenderly unavailable → cannot verify revert (infra degrade, acceptable per D-006)');
   }
 
-  if (failed > 0) {
-    logger.error('sim-test', `${failed} check(s) failed`);
+  if (failedCount() > 0) {
+    logger.error('sim-test', `${failedCount()} check(s) failed`);
     process.exit(1);
   }
   logger.info('sim-test', 'all checks passed');

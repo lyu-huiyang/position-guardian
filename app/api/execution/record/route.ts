@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AddressSchema, RiskEventIdSchema, StrategyStepSchema } from '@/lib/types';
 import { recordExecution } from '@/lib/db/executions';
+import { clearCachedPositions } from '@/lib/db/positions';
 import { logger } from '@/lib/logger';
 
 export const runtime = 'nodejs';
@@ -36,6 +37,9 @@ export async function POST(req: Request): Promise<NextResponse> {
       txHashes: b.tx_hashes,
       status: b.status,
     });
+    // The execution mutated on-chain balances; drop the stale positions cache so
+    // the next read/simulate resolves against fresh state (review C3).
+    clearCachedPositions(b.wallet);
     return NextResponse.json({ ok: true });
   } catch (err) {
     logger.error('api/execution/record', String(err));

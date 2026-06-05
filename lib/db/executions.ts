@@ -3,13 +3,9 @@
  * completed (or failed) strategy execution so the UI can show history and the
  * demo has an auditable trail of on-chain actions.
  */
-import { getDb } from './index';
+import { getDb, nowSec } from './index';
 import type { RiskEventId } from '@/lib/types';
 import type { ExecutionStatus } from '@/lib/execution/executePlan';
-
-function now(): number {
-  return Math.floor(Date.now() / 1000);
-}
 
 export interface RecordExecutionInput {
   wallet: string;
@@ -45,7 +41,7 @@ export function recordExecution(input: RecordExecutionInput): void {
       JSON.stringify(input.steps),
       JSON.stringify(input.txHashes),
       input.status,
-      now()
+      nowSec()
     );
 }
 

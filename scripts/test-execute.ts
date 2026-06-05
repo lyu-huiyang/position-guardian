@@ -16,8 +16,10 @@ import { buildExecution, makeContext } from '@/lib/strategy/buildExecution';
 import { simulateStrategyTxs } from '@/lib/chain/simulate';
 import { executePlan } from '@/lib/execution/executePlan';
 import { recordExecution } from '@/lib/db/executions';
+import { clearCachedPositions } from '@/lib/db/positions';
 import { parseOrThrow, StrategyMatrixEntrySchema, type LendingPosition, type LpV2Position, type Strategy } from '@/lib/types';
 import { logger } from '@/lib/logger';
+import { makeChecker } from './test-util';
 
 // After the golden path repays all USDT, repaying again reverts (no debt) — a
 // clean on-chain revert to verify executePlan stops at the failing step.
@@ -40,14 +42,7 @@ const FAIL_STRATEGY: Strategy = {
   estimated_execution_time_sec: 15,
 };
 
-let failed = 0;
-function check(name: string, cond: boolean, detail = ''): void {
-  if (cond) logger.info('exec-test', `✓ ${name}`);
-  else {
-    failed++;
-    logger.error('exec-test', `✗ ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
+const { check, failedCount } = makeChecker('exec-test');
 
 function debtUsd(p: LendingPosition | undefined): number {
   return p ? p.borrowed.reduce((s, b) => s + b.value_usd, 0) : 0;
@@ -70,7 +65,7 @@ async function main(): Promise<void> {
     logger.info('exec-test', `result: status=${run.status} failedStep=${run.failedStep ?? '-'} error=${run.error ?? '-'}`);
     check('execution stopped on revert (status failed)', run.status === 'failed');
     check('failedStep is 0', run.failedStep === 0);
-    if (failed > 0) process.exit(1);
+    if (failedCount() > 0) process.exit(1);
     logger.info('exec-test', 'fail-case checks passed');
     return;
   }
@@ -95,7 +90,7 @@ async function main(): Promise<void> {
 
   if (dry) {
     logger.info('exec-test', 'DRY run — not sending (0 virtual blocks consumed). Real run: `pnpm exec:run`.');
-    if (failed > 0) process.exit(1);
+    if (failedCount() > 0) process.exit(1);
     logger.info('exec-test', 'dry checks passed');
     return;
   }
@@ -117,6 +112,7 @@ async function main(): Promise<void> {
     txHashes: run.txHashes,
     status: run.status,
   });
+  clearCachedPositions(wallet); // execution mutated balances; drop stale cache (C3)
 
   const after = await fetchFromChain(wallet);
   const debtBefore = debtUsd(before.positions.find((p): p is LendingPosition => p.type === 'lending'));
@@ -127,8 +123,8 @@ async function main(): Promise<void> {
   check('AAVE debt decreased', debtAfter < debtBefore);
   check('Curve LP decreased', lpAfter < lpBefore);
 
-  if (failed > 0) {
-    logger.error('exec-test', `${failed} check(s) failed`);
+  if (failedCount() > 0) {
+    logger.error('exec-test', `${failedCount()} check(s) failed`);
     process.exit(1);
   }
   logger.info('exec-test', 'all checks passed');

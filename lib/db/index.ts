@@ -4,6 +4,11 @@ import { dirname } from 'node:path';
 
 let db: Database.Database | null = null;
 
+/** Current unix time in seconds — the canonical timestamp unit for all cache tables. */
+export function nowSec(): number {
+  return Math.floor(Date.now() / 1000);
+}
+
 /** Singleton SQLite connection; creates the data dir + tables on first open. */
 export function getDb(): Database.Database {
   if (db) return db;

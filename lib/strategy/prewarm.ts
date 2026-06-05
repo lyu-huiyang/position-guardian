@@ -85,8 +85,9 @@ export async function prewarm(wallet: Address, opts: PrewarmOptions = {}): Promi
   const { force = false, onProgress } = opts;
   const t0 = Date.now();
 
-  const positions = getCachedPositions(wallet) ?? (await fetchFromChain(wallet));
-  if (!getCachedPositions(wallet)) setCachedPositions(wallet, positions);
+  const cached = getCachedPositions(wallet);
+  const positions = cached ?? (await fetchFromChain(wallet));
+  if (!cached) setCachedPositions(wallet, positions);
 
   const market = loadMarketSnapshot();
   const events = getAllEvents();

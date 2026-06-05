@@ -27,8 +27,9 @@ export async function POST(req: Request): Promise<NextResponse> {
 
   const wallet = addr.data.toLowerCase() as `0x${string}`;
   try {
-    const positions = getCachedPositions(wallet) ?? (await fetchFromChain(wallet));
-    if (!getCachedPositions(wallet)) setCachedPositions(wallet, positions);
+    const cached = getCachedPositions(wallet);
+    const positions = cached ?? (await fetchFromChain(wallet));
+    if (!cached) setCachedPositions(wallet, positions);
 
     const txs = await buildExecution(strategy.data, makeContext(wallet, positions));
     // data.ok may be false (simulation proved a revert) while the HTTP request

@@ -14,6 +14,7 @@ import {
   UNIV3_NPM_ABI,
 } from '@/lib/chain/abis';
 import { PRICE_USD } from '@/lib/chain/prices';
+import { symbolForAddress } from '@/lib/chain/tokens';
 import { logger } from '@/lib/logger';
 import {
   parseOrThrow,
@@ -46,13 +47,7 @@ function tokenAmount(symbol: TokenSymbol, amount: number): TokenAmount {
   return { symbol, address: TOKEN_ADDRESSES[symbol], amount, value_usd: usd(symbol, amount) };
 }
 
-function symbolOf(addr: string): TokenSymbol {
-  const lower = addr.toLowerCase();
-  for (const [sym, a] of Object.entries(TOKEN_ADDRESSES)) {
-    if (a.toLowerCase() === lower) return sym as TokenSymbol;
-  }
-  throw new Error(`unknown token address ${addr}`);
-}
+const symbolOf = symbolForAddress;
 
 async function erc20Balance(symbol: TokenSymbol, owner: Address): Promise<number> {
   const raw = await publicClient.readContract({

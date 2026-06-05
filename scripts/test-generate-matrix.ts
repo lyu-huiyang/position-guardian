@@ -11,18 +11,18 @@
  * events it needs (sourced verbatim from docs/risk-events.md).
  */
 import './load-local-env'; // must precede the LLM client import
-import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { getWalletClient } from '@/lib/chain/clients';
 import { fetchFromChain } from '@/lib/positions/fetchFromChain';
 import { generateMatrix } from '@/lib/strategy/generateMatrix';
+import { loadMarketSnapshot } from '@/lib/strategy/prewarm';
 import { runToolCallWithRetry } from '@/lib/llm/agent-loop';
 import { generateStrategyMatrixEntryTool } from '@/lib/llm/tools';
 import { STRATEGY_PLANNER_SYSTEM_PROMPT, buildUserMessage } from '@/lib/strategy/prompt';
 import {
   parseOrThrow,
-  MarketContextSchema,
   RiskEventDefSchema,
   StrategyMatrixEntrySchema,
   type RiskEventDef,
@@ -67,11 +67,6 @@ const EVT_SLASHING: RiskEventDef = parseOrThrow(
   },
   'EVT_SLASHING'
 );
-
-function loadMarket(): MarketContext {
-  const raw = JSON.parse(readFileSync(join(process.cwd(), 'data/market-snapshot.json'), 'utf8'));
-  return parseOrThrow(MarketContextSchema, raw, 'market-snapshot');
-}
 
 function printEntry(tag: string, e: StrategyMatrixEntry, ms: number, attempts: number): void {
   logger.info(
@@ -141,7 +136,7 @@ async function runForceRetry(positions: WalletPositions, market: MarketContext):
 async function main(): Promise<void> {
   const wallet = getWalletClient().account.address;
   const forceRetry = process.argv.includes('--force-retry');
-  const market = loadMarket();
+  const market = loadMarketSnapshot();
 
   logger.info('gen-test', `fetching live positions for ${wallet} ...`);
   const positions = await fetchFromChain(wallet);

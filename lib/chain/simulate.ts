@@ -11,13 +11,9 @@ import { toHex, type Address } from 'viem';
 import { simulateBundle, type TenderlySimTx, type TenderlySimResult } from './tenderly';
 import { PRICE_USD } from './prices';
 import { logger } from '@/lib/logger';
-import { TOKEN_ADDRESSES, type TokenSymbol, type Strategy } from '@/lib/types';
+import type { Strategy } from '@/lib/types';
+import { addressToSymbol } from './tokens';
 import type { TransactionRequest } from './actions/types';
-
-// contract address (lowercase) → our token symbol, to recover symbols Tenderly omits.
-const ADDR_TO_SYMBOL = new Map<string, TokenSymbol>(
-  Object.entries(TOKEN_ADDRESSES).map(([sym, addr]) => [addr.toLowerCase(), sym as TokenSymbol])
-);
 
 const SIM_TIMEOUT_MS = 8_000;
 const GAS_PRICE_GWEI = 25; // demo-grade fixed gas price for the USD estimate
@@ -97,11 +93,11 @@ function normalizeAssetChanges(results: TenderlySimResult[], wallet: Address): A
       const fromW = c.from?.toLowerCase() === w;
       const toW = c.to?.toLowerCase() === w;
       if (!fromW && !toW) continue;
-      const addr = c.assetInfo?.contractAddress?.toLowerCase();
+      const addr = c.assetInfo?.contractAddress;
       const sym =
         c.assetInfo?.symbol?.toUpperCase() ??
-        (addr ? ADDR_TO_SYMBOL.get(addr) : undefined) ??
-        (addr ? `${addr.slice(0, 6)}…` : '???');
+        (addr ? addressToSymbol(addr) : undefined) ??
+        (addr ? `${addr.toLowerCase().slice(0, 6)}…` : '???');
       out.push({
         symbol: sym,
         amount: c.amount ?? c.rawAmount ?? '0',
@@ -144,7 +140,10 @@ export async function simulateStrategyTxs(
   }
 
   // Real revert in a successfully-run simulation → surface it (user should not sign).
-  const failedStep = results.findIndex((r) => r.status === false);
+  // Probed: Tenderly returns status:false on revert, status:true on success. We
+  // gate on `!== true` so a malformed/partial result missing `status` is treated
+  // as a failure (fail-safe) rather than silently passing a reverting tx.
+  const failedStep = results.findIndex((r) => r.status !== true);
   if (failedStep >= 0) {
     const r = results[failedStep];
     const reason = r.error ?? r.errorMessage ?? 'transaction reverted';

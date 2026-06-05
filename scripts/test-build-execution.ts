@@ -26,15 +26,9 @@ import {
   type Strategy,
 } from '@/lib/types';
 import { logger } from '@/lib/logger';
+import { makeChecker } from './test-util';
 
-let failed = 0;
-function check(name: string, cond: boolean, detail = ''): void {
-  if (cond) logger.info('exec-test', `✓ ${name}`);
-  else {
-    failed++;
-    logger.error('exec-test', `✗ ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
+const { check, failedCount } = makeChecker('exec-test');
 const eq = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 function unitTests(wallet: Address): void {
@@ -136,8 +130,8 @@ async function main(): Promise<void> {
     check(`approve is stETH→SwapRouter`, eq(a.to, TOKEN_ADDRESSES.stETH) && ad.functionName === 'approve' && eq(ad.args[0] as string, CONTRACTS.UNIV3_SWAP_ROUTER_02));
   }
 
-  if (failed > 0) {
-    logger.error('exec-test', `${failed} check(s) failed`);
+  if (failedCount() > 0) {
+    logger.error('exec-test', `${failedCount()} check(s) failed`);
     process.exit(1);
   }
   logger.info('exec-test', 'all checks passed');
