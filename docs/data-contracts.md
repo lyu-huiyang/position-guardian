@@ -164,7 +164,7 @@ export const LpV2PositionSchema = z.object({
   protocol: z.enum(['curve']),
   chain_id: ChainIdSchema,
   pool_address: AddressSchema,
-  pool_name: z.string(),                // 例: 'wstETH/ETH'
+  pool_name: z.string(),                // 例: 'stETH/ETH'
   lp_token_balance: z.number().nonnegative(),
   composition: z.record(TokenSymbolSchema, PercentageSchema), // 当前池组成比例
   value_usd: z.number().nonnegative(),
@@ -347,7 +347,7 @@ const wstethDepeg: RiskEventDef = {
   affected_tokens: ['wstETH', 'stETH'],
   downstream_impact: [
     'AAVE 上 wstETH 抵押品估值下降，相关账户 LTV 上升',
-    'Curve wstETH/ETH 池的失衡，套利交易消耗稳定币侧流动性',
+    'Curve stETH/ETH 池的失衡，套利交易消耗稳定币侧流动性',
     'Uniswap V3 wstETH/ETH 仓位 IL 加剧',
   ],
   historical_reference: '2022-06 stETH 折价至 7%（Celsius / 3AC 危机期间）',
@@ -448,7 +448,7 @@ export const StrategyStepSchema = z.object({
     z.number(),
     z.boolean(),
   ])),
-  expected_outcome: z.string(),             // 人类可读，给 UI 展示
+  expected_outcome: z.string().max(100),    // 人类可读，给 UI 展示
 });
 export type StrategyStep = z.infer<typeof StrategyStepSchema>;
 
@@ -502,7 +502,7 @@ export type StrategyMatrix = z.infer<typeof StrategyMatrixSchema>;
   "total_exposure_usd": 186000,
   "exposure_pct": 0.382,
   "severity": "high",
-  "human_readable_brief": "你的钱包中 38.2% 的资产（约 $186K）暴露于 wstETH 脱锚风险——主要是 AAVE 上抵押的 50 枚 wstETH 和 Curve 上的 wstETH/ETH LP。Curve 池子目前流动性尚可（TVL $120M），建议优先撤 LP 再处理 AAVE 抵押。我为你准备了三套方案，从稳健到激进。",
+  "human_readable_brief": "你的钱包中 38.2% 的资产（约 $186K）暴露于 wstETH 脱锚风险——主要是 AAVE 上抵押的 50 枚 wstETH 和 Curve 上的 stETH/ETH LP。Curve 池子目前流动性尚可（TVL $120M），建议优先撤 LP 再处理 AAVE 抵押。我为你准备了三套方案，从稳健到激进。",
   "strategies": [
     {
       "rank": 1,

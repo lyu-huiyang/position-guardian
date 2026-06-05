@@ -15,7 +15,7 @@
 - **description**: wstETH 相对 ETH 的市场价格偏离超过 3%，通常反映赎回队列拥堵或市场恐慌；属**市场性事件，脱锚可能修复**。
 - **downstream_impact**:
   - AAVE 上 wstETH 抵押品估值下降，相关账户 LTV 上升、HF 下降
-  - Curve wstETH/ETH 池失衡，套利消耗稳定侧流动性
+  - Curve stETH/ETH 池失衡，套利消耗稳定侧流动性
   - Uniswap V3 wstETH/ETH 区间仓位 IL 加剧
 - **historical_reference**: 2022-06 stETH 折价至 7%（Celsius / 3AC 危机期间）
 

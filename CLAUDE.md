@@ -131,7 +131,7 @@ Hackathon 项目，72 小时单人开发，目标：AI Agent × Blockchain 主�
    - 30 ETH（用于 LP）
 4. 通过 `tenderly_setStorageAt` 或直接交易交互，构造仓位：
    - AAVE V3：supply 50 wstETH + 50,000 USDC，borrow 80,000 USDT
-   - Curve：在 wstETH/ETH 池注入 LP（约 $95K）
+   - Curve：在 stETH/ETH 池注入 LP（约 $95K）
    - Uniswap V3：ETH/USDC 仓位（约 $162K）
 5. **预授权所有 spender**（D-005）：给 Curve 池 / Uniswap router / AAVE Pool 打满 approve，使 demo 现场执行 rank-1 只需签 3 笔动作交易、无 approve 弹窗
 

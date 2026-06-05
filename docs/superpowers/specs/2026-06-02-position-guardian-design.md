@@ -21,7 +21,7 @@
 ## 2. 范围
 
 ### 范围内
-- 单测试钱包、Ethereum 主网（chain id 1）、Tenderly Virtual Testnet（fork mainnet）。
+- 单测试钱包、Ethereum 主网（fork mainnet）、Tenderly Virtual Testnet。**注：chain id 后改为自定义 7357（D-011 supersede 原 chain id 1）；本 spec 为冻结存档，以 decisions.md 为准。**
 - 5 个 RiskEvent 定义；演示聚焦 3 个（见 §6）。
 - 4 个避险 action 的真实链上执行（见 §5）。
 

@@ -44,7 +44,7 @@
 ### P.2 Tenderly Virtual Testnet 创建 — [TODO]
 - [ ] 在 Tenderly Dashboard 创建一个新的 Virtual Testnet，fork mainnet 最新区块
 - [ ] 拿到三个 URL：public RPC（供 wagmi/viem 用）、admin RPC（用于 State Override）、explorer URL（用于演示时给评委看交易）
-- [ ] 记下 testnet 的 chain ID（应为 1，因为是 mainnet fork）
+- [ ] 记下 testnet 的 chain ID（自定义 **7357**，见 D-011；不用 1）
 
 ### P.3 开发环境 — [TODO]
 - [ ] macOS 上确保 Node 20+、pnpm 9+、git 已就绪

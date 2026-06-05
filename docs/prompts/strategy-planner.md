@@ -121,7 +121,7 @@ v0.2 的改动：在 v0.1 末尾**追加**一个 worked example（完整的 wstE
 ```
 ## Reference Output (for format anchoring only — do not copy verbatim)
 
-For an example wallet with positions in AAVE (wstETH supplied) and Curve (wstETH/ETH LP), facing `evt_wsteth_depeg`:
+For an example wallet with positions in AAVE (wstETH supplied) and Curve (stETH/ETH LP), facing `evt_wsteth_depeg`:
 
 [完整的 wstETH 脱锚示例输出 — 见下方 "参考样例 1"]
 ```
@@ -355,7 +355,7 @@ Please correct these issues and call the tool again. Keep the same approach but 
 
 ## 参考样例 1：wstETH 脱锚（高严重度）
 
-**输入**：用户钱包持有 AAVE wstETH 抵押仓位 + Curve wstETH/ETH LP，共 $186K 受影响。
+**输入**：用户钱包持有 AAVE wstETH 抵押仓位 + Curve stETH/ETH LP，共 $186K 受影响。
 
 **期望输出**：
 ```json
@@ -365,7 +365,7 @@ Please correct these issues and call the tool again. Keep the same approach but 
   "total_exposure_usd": 186000,
   "exposure_pct": 0.382,
   "severity": "high",
-  "human_readable_brief": "你的钱包中 38.2% 资产（约 $186K）暴露于 wstETH 脱锚风险——主要是 AAVE 上抵押的 50 枚 wstETH 和 Curve wstETH/ETH LP。当前 Curve 池流动性尚足（TVL $120M），建议优先撤 LP 再处理 AAVE 抵押。已为你准备三套方案。",
+  "human_readable_brief": "你的钱包中 38.2% 资产（约 $186K）暴露于 wstETH 脱锚风险——主要是 AAVE 上抵押的 50 枚 wstETH 和 Curve stETH/ETH LP。当前 Curve 池流动性尚足（TVL $120M），建议优先撤 LP 再处理 AAVE 抵押。已为你准备三套方案。",
   "strategies": [
     {
       "rank": 1,
