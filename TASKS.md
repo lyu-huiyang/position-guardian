@@ -381,7 +381,7 @@
 
 ---
 
-### T2.3 - 信号层 · 事件库与触发 API — [TODO]（范围已缩：catalog 在 T2.2 前移完成，本任务只做事件 API + 触发）
+### T2.3 - 信号层 · 事件库与触发 API — [DONE]（catalog 已在 T2.2 前移；本任务只做事件 API + 触发）
 
 **估时**：2 小时  
 **依赖**：T2.2
@@ -407,6 +407,11 @@
 **风险与备选**：低风险任务，无明显坑。
 
 **实现笔记**：
+- catalog（`data/risk-events.json` + `lib/events/catalog.ts`）已在 **T2.2 前移**建好并验证，本任务只新增两个薄 API route，零新 lib。
+- `app/api/events/route.ts`（GET）：`getAllEvents()` → `{ok,data:RiskEventDef[]}`。
+- `app/api/events/[event_id]/trigger/route.ts`（POST）：path 取 `event_id`（`RiskEventIdSchema` 校验 → 400 "unknown event_id"）；body `{wallet, params?}`（JSON 解析失败 400 "invalid JSON body"；`AddressSchema` 校验 wallet → 400）；`params` **接受但忽略**（demo mock，缓存仅按 wallet+event_id 键）。查 `getCachedStrategy` 命中 → `{ok,data:entry}`（与现有 `GET /api/strategies/[wallet]/[event_id]` **同形**，前端一套解析复用），未命中 → 404 "please prewarm first"。纯 SQLite、零 LLM import。
+- **实测全过**：`GET /api/events` 返回 5 个事件；`POST .../evt_wsteth_depeg/trigger`（已预热钱包）返回完整 entry（severity/3 strategies/brief）；**warm 延迟 9–17ms（<50ms）**（首请求 582ms 是 Next dev 冷编译该 route，非 handler 耗时）；非预热钱包 404、非法 event_id/wallet/JSON 均 400。
+- 验证：typecheck/lint/build（注册 `/api/events` 与 `/api/events/[event_id]/trigger`）/verify:schemas 全绿。
 
 ---
 
@@ -770,11 +775,13 @@ Day 2 是最重的一天，建议 Day 1 提前结束（争取在第 22 小时完
 
 ## 当前状态
 
-**Day 1 完成 + T2.1 / T2.2 DONE — 下一步：Day 2 / T2.3（范围已缩）。**
+**Day 1 完成 + T2.1 / T2.2 / T2.3 DONE — 下一步：Day 2 / T2.4（执行层）。**
 
 - Gate 1 已验证：`pnpm testnet:setup` 建仓（~$500K）、`/api/positions/<wallet>` 返回仓位、`pnpm llm:test` 调通 LLM 拿合法 entry。
 - T2.1 已验证：`pnpm strategy:gen-test`（depeg+slashing 合法、区分达标）、`--force-retry`（重试链路 PASS）、黄金路径冻结 `data/fixtures/golden-wsteth-depeg.json`（D-004）。
 - T2.2 已验证：`pnpm strategy:prewarm` 5 事件全 generated（attempts=1，62s<90s，并发 3）、重跑全 skipped（6ms 零 LLM）、`--force` 重生成；strategy_cache 5 行；3 个 API route 行为正确。
+- T2.3 已验证：`GET /api/events` 返回 5 事件；`POST /api/events/[id]/trigger` 命中返回完整 entry（warm 9–17ms<50ms）、未预热 404、非法入参 400。
 - 全绿命令：`pnpm typecheck` / `pnpm lint` / `pnpm build` / `pnpm verify:schemas` / `pnpm tools:diff`（schemas match）。
-- **新 session 接 T2.3**：catalog（`data/risk-events.json` + `lib/events/catalog.ts`）已在 T2.2 前移建好，**T2.3 只剩事件 API（`/api/events`、`/api/events/[id]/trigger`）+ 触发逻辑**——trigger 即查 `getCachedStrategy(wallet,event_id)` 立即返回。先读 `CLAUDE.md` + `docs/decisions.md` + T2.2 实现笔记。终端用 nvm node（见 AGENTS.md）。逐任务先出计划再实现。
-- **遗留**：部分策略 swap 标 `protocol:curve`，T2.4 实现 swap 时定夺归一到 Uniswap（已确认方案 A）/ prompt v0.2（黄金路径不受影响）。
+- **信号层链路已通**：连钱包 → 预热 → 触发事件 → 拿到 matrix entry（缓存，<50ms）。Gate 2 剩执行层 T2.4–T2.6（策略转交易 → Tenderly 模拟 → 签名上链）。
+- **新 session 接 T2.4**：先读 `CLAUDE.md` + `docs/decisions.md`（D-003/D-005/D-006）+ `docs/execution-layer.md` + 黄金 fixture `data/fixtures/golden-wsteth-depeg.json`。终端用 nvm node（见 AGENTS.md）。逐任务先出计划再实现。
+- **T2.4 须带的两条已决规则**：① swap 一律走 Uniswap SwapRouter02、忽略 step 的 `protocol` 字段（方案 A，处理"swap 标 protocol:curve"）；② 黄金路径 depeg rank-1（repay USDT 100% + remove_liquidity curve 20%）是执行层单测黄金样本（D-004）。
