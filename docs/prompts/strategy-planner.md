@@ -144,8 +144,8 @@ export const generateStrategyMatrixEntryTool = {
   name: 'generate_strategy_matrix_entry',
   description: 'Generate three avoidance strategies (conservative/moderate/aggressive) for a specific risk event affecting the user\'s wallet positions.',
   input_schema: zodToJsonSchema(StrategyMatrixEntrySchema, {
-    target: 'openApi3',
-    $refStrategy: 'none',  // inline 所有 ref，让 LLM 看到扁平结构
+    $refStrategy: 'none',  // inline 所有 ref；用默认 jsonSchema7 target
+    // 勿用 target:'openApi3'——其布尔 exclusiveMinimum 不符 draft 2020-12，Anthropic 400 拒收（T1.5 实测）
   }),
 };
 ```
@@ -226,7 +226,7 @@ export const generateStrategyMatrixEntryTool = {
             "rationale": { "type": "string", "maxLength": 200 },
             "expected_value_preserved_pct": { "type": "number", "minimum": 0, "maximum": 1 },
             "estimated_gas_usd": { "type": "number", "minimum": 0 },
-            "estimated_execution_time_sec": { "type": "integer", "minimum": 1 },
+            "estimated_execution_time_sec": { "type": "integer", "exclusiveMinimum": 0 },
             "risk_warning": { "type": "string", "maxLength": 200 },
             "steps": {
               "type": "array",
@@ -237,7 +237,7 @@ export const generateStrategyMatrixEntryTool = {
                 "additionalProperties": false,
                 "required": ["step", "action", "protocol", "params", "expected_outcome"],
                 "properties": {
-                  "step": { "type": "integer", "minimum": 1 },
+                  "step": { "type": "integer", "exclusiveMinimum": 0 },
                   "action": {
                     "type": "string",
                     "enum": ["swap", "remove_liquidity", "withdraw", "repay"]
@@ -279,9 +279,9 @@ export const generateStrategyMatrixEntryTool = {
 
 ```typescript
 const response = await claude.messages.create({
-  model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-5',  // 兜底选 Sonnet 4.5
+  model: process.env.ANTHROPIC_MODEL,  // 由 env 决定（本项目网关用 claude-opus-4-8）
   max_tokens: 4096,
-  temperature: 0.3,            // 偏确定性输出
+  // 不要传 temperature：claude-opus-4-8（本网关）已弃用该参数，传了会 400（T1.5 实测）
   system: STRATEGY_PLANNER_SYSTEM_PROMPT,
   tools: [generateStrategyMatrixEntryTool],
   tool_choice: {
@@ -298,10 +298,11 @@ const response = await claude.messages.create({
 ### 参数说明
 | 参数 | 选择 | 理由 |
 |---|---|---|
-| `model` | Sonnet 4.5（或更强如 Opus 4.5） | 推理质量足够，成本可控；newapi 网关一般都支持 |
+| `model` | 由 `ANTHROPIC_MODEL` 决定（本项目 `claude-opus-4-8`） | 网关支持的模型；不要写死 |
 | `max_tokens` | 4096 | 一个完整 StrategyMatrixEntry 约 1500-2500 tokens，留余量 |
-| `temperature` | 0.3 | 结构化任务低温度更稳定；但不为 0，留少许多样性 |
+| `temperature` | **不传** | claude-opus-4-8 已弃用 temperature，传了会 400（T1.5 实测；旧建议的 0.3 已作废） |
 | `tool_choice` | 强制指定工具 | 防止模型输出文字而非 tool_use |
+| baseURL | `ANTHROPIC_BASE_URL` = 网关 **host（勿带 /v1）** | SDK 自动拼 `/v1/messages`；带 /v1 会 404。命中网关的脚本须先 `import './load-local-env'`（覆盖预置 env） |
 
 ### User Message 构造
 
@@ -602,6 +603,7 @@ Please correct these issues and call the tool again. Keep the same approach but 
 - 但**输出内容字段必须中文**：评委是中文用户，UI 是中文
 
 ### 为什么 Temperature = 0.3 而非 0
+> ⚠️ **已作废（T1.5 实测）**：claude-opus-4-8 弃用 temperature，调用**不传**该参数。下文为历史背景。
 - 0 时模型容易陷入"机械重复"，3 个策略可能除百分比外完全相同
 - 0.3 留少许多样性，让 rank 1/2/3 真有创造性区分
 - 0.5+ 时数值估算（保值率、gas）开始飘移，不利于一致性
@@ -656,6 +658,12 @@ Please correct these issues and call the tool again. Keep the same approach but 
 **测试**：⚠️ **待验证**——prompt 改动按维护规则需用测试钱包验证至少 3 个事件，但当前 LLM 调用链路尚未实现，推迟到 T2.x（generateMatrix 跑通后）补做并回填本条。
 **结果**：待 T2.x 验证后填
 
+### v0.1.2 — 2026-06-02（T1.5 实测修正）
+**变更**：tool schema 用默认 jsonSchema7（删 `target:'openApi3'`）；API 调用**不传 temperature**；`model` 由 `ANTHROPIC_MODEL` 决定（本网关 `claude-opus-4-8`）；手写 JSON schema 的 `step`/`estimated_execution_time_sec` 改 `exclusiveMinimum:0` 对齐 zod 派生（tools:diff 归零）；记录 `ANTHROPIC_BASE_URL` 勿带 `/v1`。
+**原因**：T1.5 实测网关行为，修正会导致 400/404 的过时建议，保证新 session 照文档即可跑通。
+**测试**：`pnpm llm:test` 实测通过（claude-opus-4-8，stop=tool_use，3 策略 schema 合法）。
+**结果**：已通过（API 层面）；策略质量/区分度仍待 T2.1 系统验证。
+
 ---
 
 ## 维护规则
@@ -677,4 +685,4 @@ Please correct these issues and call the tool again. Keep the same approach but 
 
 ## 当前版本
 
-**v0.1.1** — 2026-06-02 文档回灌：action 收到 4 个、`steps.minItems` 放宽到 0、参考样例 swap 目标修正为 USDT。System prompt 仍最小化（无 embedded example）。prompt 改动**待 T2.x 用测试钱包验证**后再评估是否升级 v0.2。
+**v0.1.2** — 2026-06-02：在 v0.1.1 基础上按 T1.5 实测修正 API 调用与 tool schema（jsonSchema7 / 不传 temperature / env 模型 / baseURL 无 /v1 / 手写 schema 对齐使 tools:diff 归零）。System prompt 仍最小化（无 embedded example），策略质量待 T2.1 系统验证后评估是否升级 v0.2。已用 `pnpm llm:test` 验证 API 往返。

@@ -751,6 +751,8 @@ Day 2 是最重的一天，建议 Day 1 提前结束（争取在第 22 小时完
 
 ## 当前状态
 
-**Day 0 — Pre-flight 基本完成。** 服务账户 / Tenderly vnet（chain id 7357）/ 全部 env / 依赖均已就绪并验证（网关 `tool_use` 已确认支持）。文档回灌（decisions / risk-events / data-contracts / strategy-planner / CLAUDE.md / 本文件）已完成。
+**Day 1 完成（T1.1–T1.5 全部 DONE）— Milestone Gate 1 通过。下一步：Day 2 / T2.1。**
 
-下一步：开始 **T1.1 剩余项**（shadcn 组件、`lib/` 目录结构、strict tsconfig 核验、`.env.example`），再按序推进 T1.2…。
+- Gate 1 已验证：`pnpm testnet:setup` 建仓（~$500K）、`/api/positions/<wallet>` 返回仓位、`pnpm llm:test` 调通 LLM 拿合法 entry。
+- 全绿命令：`pnpm typecheck` / `pnpm lint` / `pnpm build` / `pnpm verify:schemas` / `pnpm tools:diff`（schemas match）。
+- **新 session 接 Day 2**：先读 `CLAUDE.md`「当前项目状态」+ `docs/decisions.md` + 本文件 Day 2 段 + `docs/prompts/strategy-planner.md`（已按 T1.5 实测修正：jsonSchema7 / 不传 temperature / 模型走 env / baseURL 无 /v1）。终端用 nvm node（见 AGENTS.md）。然后从 **T2.1** 开始，逐任务先出计划再实现。

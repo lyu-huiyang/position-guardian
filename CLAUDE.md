@@ -452,11 +452,11 @@ pnpm strategy:prewarm       # 为测试钱包预生成所有事件的策略矩�
 
 ## 当前项目状态
 
-**Day 0 — 准备阶段进行中。**
+**Day 1 完成 — Milestone Gate 1 通过。下一步：Day 2 / T2.1。**
 
-- **已确认的实现决策见 `docs/decisions.md`（D-001…D-011，权威）**；整体设计见 `docs/superpowers/specs/2026-06-02-position-guardian-design.md`。本文件中与其冲突处以 decisions.md 为准。
-- 已完成：核心决策对齐、依赖安装（web3/LLM/DB/可视化）、Tenderly Virtual TestNet（chain id 7357）+ 全部 env 配置并验证、文档回灌（data-contracts / strategy-planner / risk-events）。
-- 进行中：文档回灌收尾（CLAUDE.md / TASKS.md），随后按 TASKS.md 执行 T1.x。
+- **权威文档**：决策 `docs/decisions.md`（D-001…D-011）；整体设计 `docs/superpowers/specs/2026-06-02-position-guardian-design.md`；数据契约 `docs/data-contracts.md`；LLM prompt 与调用规格 `docs/prompts/strategy-planner.md`；事件库 `docs/risk-events.md`。冲突处以 decisions.md 为准。
+- 已完成：Day 0 准备（依赖、Tenderly vnet chain 7357、全部 env 验证）+ **T1.1–T1.5**（脚手架 / `lib/types` 数据契约 / `lib/chain`+测试钱包仓位 ~$500K / `lib/positions` 仓位读取链路+缓存+API / `lib/llm` Claude 客户端+派生 tool）。Gate 1 三项（建仓 / 看仓位 / 调通 LLM）均已验证。
+- **新 session 接 Day 2 的前置**：① 终端用 nvm node（AGENTS.md 记了 PATH 与 commit 规范）；② `.env.local` 已配齐（网关 `ANTHROPIC_BASE_URL` 为 host、**无 /v1**；命中网关的脚本先 `import scripts/load-local-env`）；③ `pnpm db:init`，必要时 `pnpm testnet:setup` 重建仓位；④ 按 `TASKS.md` Day 2（T2.1…T2.6）逐任务执行——每任务先输出实现计划、完成后更新状态+实现笔记+commit。
 
 ---
 
