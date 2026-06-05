@@ -415,7 +415,7 @@
 
 ---
 
-### T2.4 - 执行层 · 策略转交易（4 个 action） — [TODO]
+### T2.4 - 执行层 · 策略转交易（4 个 action） — [DONE]
 
 **估时**：4 小时  
 **依赖**：T2.1
@@ -447,6 +447,14 @@
 - Uniswap V3 LP 撤出涉及 NonfungiblePositionManager 的 decreaseLiquidity + collect 两笔交易。
 
 **实现笔记**：
+- ABI 增补 [lib/chain/abis.ts](lib/chain/abis.ts)：新增 `UNIV3_SWAP_ROUTER_02_ABI`(`exactInputSingle`,无 deadline)；`UNIV3_NPM_ABI` 加 `decreaseLiquidity`+`collect`；`CURVE_POOL_ABI` 加 `calc_withdraw_one_coin`(算 minReceived)。AAVE `withdraw`/`repay`、Curve `remove_liquidity_one_coin` 早已存在。
+- 类型 [lib/chain/actions/types.ts](lib/chain/actions/types.ts)：`TransactionRequest{to,data,value,label,action}`(raw 形态,同时喂 T2.5 模拟与 T2.6 sendTransaction)、`ExecutionContext{wallet,positions,balances}`、`ResolvedStep` 判别联合。**刻意放 lib/chain 不放 lib/types**,保持数据契约目录 pristine、不触高风险项。
+- `lib/strategy/resolve.ts`:每 action 一个严格 zod schema(缺键即 throw,落实 data-contracts §7);pct→绝对 bigint;Curve minReceived 用 `calc_withdraw_one_coin`×pct;UniV3 读 `positions().liquidity`×pct;swap amountOutMinimum 用 PRICE_USD 估。
+- 4 action builder [lib/chain/actions/*](lib/chain/actions/):纯函数,`encodeFunctionData` 产 calldata。**swap 一律 SwapRouter02、忽略 protocol(规则 A)**。`lib/strategy/buildExecution.ts`:排序→resolve→dispatch→**仅 repay/swap 查 allowance 不足才前插 approve**(D-005),维护跨步运行余额。
+- 测试 `scripts/test-build-execution.ts`(`pnpm exec:test`):4 action 单测 decode 断言 + D-005 预授权矩阵(USDT/wstETH 已授、**stETH 未授**)+ **golden rank-1 → 2 笔且 eth_call 模拟全过** + rank-3 → 6 笔(顺序正确 + stETH swap 前插入 approve)。全过。
+- **踩坑(重要)**:repay 用 `maxUint256`("还全部债")在 eth_call 必 revert——变量债累息后**略高于钱包 80k 闲置 USDT**,"还全部"按当前债额 transferFrom > 余额。修复:repay 金额**按钱包可用余额封顶**(`min(debt×pct, idle)`),还到能还的最大、留极小 dust 债,HF 仍大幅改善。已写入 resolve.repay。
+- **诚实口径**:① **必过=golden rank-1**(2 笔、无 approve、可独立 eth_call 模拟,达标)。TASKS 文案"rank-1→4 笔"基于旧手写样例;真实冻结 fixture 是 2 步,以 fixture 为准。② **多步序列(rank-2/3 含 withdraw→swap)不逐笔独立模拟**(swap 时 token 未到账)——T2.5 `simulateBundle` 的职责;本任务只保证 calldata 正确+有序+approve 插入。③ swap 仅单跳 exactInputSingle(demo 级,fee 启发式);wstETH/stETH→USDC 直池流动性不保证,多跳路由超范围(黄金路径不含 swap)。④ rank-3 "repay-all 留 dust 债"会使其后 "withdraw 全部抵押" 在真执行时受阻——属 T2.5/T2.6 执行现实,calldata 构造不受影响。
+- 验证:typecheck/lint/build/verify:schemas + `pnpm exec:test` 全绿。
 
 ---
 
@@ -775,13 +783,14 @@ Day 2 是最重的一天，建议 Day 1 提前结束（争取在第 22 小时完
 
 ## 当前状态
 
-**Day 1 完成 + T2.1 / T2.2 / T2.3 DONE — 下一步：Day 2 / T2.4（执行层）。**
+**Day 1 完成 + T2.1 / T2.2 / T2.3 / T2.4 DONE — 下一步：Day 2 / T2.5（Tenderly 模拟）。**
 
 - Gate 1 已验证：`pnpm testnet:setup` 建仓（~$500K）、`/api/positions/<wallet>` 返回仓位、`pnpm llm:test` 调通 LLM 拿合法 entry。
 - T2.1 已验证：`pnpm strategy:gen-test`（depeg+slashing 合法、区分达标）、`--force-retry`（重试链路 PASS）、黄金路径冻结 `data/fixtures/golden-wsteth-depeg.json`（D-004）。
 - T2.2 已验证：`pnpm strategy:prewarm` 5 事件全 generated（attempts=1，62s<90s，并发 3）、重跑全 skipped（6ms 零 LLM）、`--force` 重生成；strategy_cache 5 行；3 个 API route 行为正确。
 - T2.3 已验证：`GET /api/events` 返回 5 事件；`POST /api/events/[id]/trigger` 命中返回完整 entry（warm 9–17ms<50ms）、未预热 404、非法入参 400。
+- T2.4 已验证：`pnpm exec:test` 全过——4 action calldata、D-005 预授权矩阵、**golden rank-1 → 2 笔且 eth_call 模拟成功**、rank-3 → 6 笔（有序 + stETH approve 插入）。
 - 全绿命令：`pnpm typecheck` / `pnpm lint` / `pnpm build` / `pnpm verify:schemas` / `pnpm tools:diff`（schemas match）。
-- **信号层链路已通**：连钱包 → 预热 → 触发事件 → 拿到 matrix entry（缓存，<50ms）。Gate 2 剩执行层 T2.4–T2.6（策略转交易 → Tenderly 模拟 → 签名上链）。
-- **新 session 接 T2.4**：先读 `CLAUDE.md` + `docs/decisions.md`（D-003/D-005/D-006）+ `docs/execution-layer.md` + 黄金 fixture `data/fixtures/golden-wsteth-depeg.json`。终端用 nvm node（见 AGENTS.md）。逐任务先出计划再实现。
-- **T2.4 须带的两条已决规则**：① swap 一律走 Uniswap SwapRouter02、忽略 step 的 `protocol` 字段（方案 A，处理"swap 标 protocol:curve"）；② 黄金路径 depeg rank-1（repay USDT 100% + remove_liquidity curve 20%）是执行层单测黄金样本（D-004）。
+- **三层主体已通**：连钱包 → 预热 → 触发拿 entry → 策略转 calldata（含模拟）。Gate 2 剩 T2.5（Tenderly bundle 模拟 + `/api/execution/simulate`，非阻塞兜底 D-006）、T2.6（签名上链 + 执行历史）。
+- **新 session 接 T2.5**：先读 `docs/decisions.md` D-006（模拟非阻塞、估计值兜底）+ `docs/api-references/tenderly.md`（`tenderly_simulateBundle`）+ T2.4 实现笔记（`buildExecution` 产 `TransactionRequest[]{to,data,value}`，value 是 bigint→API 返回需 stringify）。复用 `buildExecution`/`makeContext`。终端用 nvm node。
+- **T2.4 留给后续的执行现实**：多步序列逐笔独立 `eth_call` 会失败（token 未到账）→ T2.5 用 bundle 解决；repay-all 留 dust 债会阻碍其后 withdraw-all → T2.5/T2.6 留意。

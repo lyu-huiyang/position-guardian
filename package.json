@@ -18,7 +18,8 @@
     "tools:diff": "tsx scripts/tools-diff.ts",
     "llm:test": "tsx scripts/test-llm.ts",
     "strategy:gen-test": "tsx scripts/test-generate-matrix.ts",
-    "strategy:prewarm": "tsx scripts/prewarm.ts"
+    "strategy:prewarm": "tsx scripts/prewarm.ts",
+    "exec:test": "tsx scripts/test-build-execution.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.100.1",
