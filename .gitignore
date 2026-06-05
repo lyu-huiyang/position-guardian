@@ -34,8 +34,9 @@ pnpm-debug.log*
 
 # local data (sqlite db + WAL, generated at runtime)
 /data/*
-# committed source artifacts under data/ (pre-recorded snapshot + golden fixture)
+# committed source artifacts under data/ (pre-recorded snapshot + golden fixture + event catalog)
 !/data/market-snapshot.json
+!/data/risk-events.json
 !/data/fixtures/
 
 # typescript

@@ -341,7 +341,7 @@
 
 ---
 
-### T2.2 - 离线层 · 批量预热与缓存 — [TODO]
+### T2.2 - 离线层 · 批量预热与缓存 — [DONE]
 
 **估时**：3 小时  
 **依赖**：T2.1
@@ -369,10 +369,19 @@
 **风险与备选**：newapi 网关并发上限不明。若 3 并发也限流，降到 1 并发，单事件 18s × 5 = 90s 仍可接受。
 
 **实现笔记**：
+- **catalog 前移**（已与用户确认）：`data/risk-events.json`（5 个 def 逐字取自 risk-events.md）+ `lib/events/catalog.ts`（`getAllEvents`/`getEvent`，`parseOrThrow(z.array(RiskEventDefSchema))` + 数量=5 校验，memoize）。**T2.3 范围已缩**为只做事件 API（`/api/events`、`/api/events/[id]/trigger`）+ 触发逻辑，catalog 不必再建。
+- `lib/db/strategies.ts`：镜像 positions.ts，但**无 TTL（持久）**——D-007 要求缓存活过整场 demo，短 TTL 会中途过期。`getCachedStrategy`/`setCachedStrategy`/`getCachedStrategies`/`countCachedStrategies`，读出 `parseOrThrow(StrategyMatrixEntrySchema)`。表 DDL 已存在于 lib/db/index.ts，未改表。
+- `lib/strategy/prewarm.ts`：手写 `mapWithConcurrency`（worker-pool，`next++` 游标，限并发 3，无外部库）；`loadMarketSnapshot()`（导出复用）；`prewarm(wallet,{force,onProgress})`——positions 用 `getCachedPositions ?? fetchFromChain`、每事件 try/catch 错误隔离、`!force && getCachedStrategy` 命中即 skip（零 LLM）。返回 `PrewarmResult{generated/skipped/failed/ms/results[]}`，results 带 attempts/ms 供 CLI + T3.5。
+- 两个 API route：`POST /api/strategies/prewarm`（同步阻塞 ~60s，`maxDuration=120`，dev/完整性用；demo 真实路径是 CLI）、`GET /api/strategies/[wallet]/[event_id]`（<50ms，未命中 404 "please prewarm first"，非法 event_id 400）。
+- CLI `scripts/prewarm.ts`（`pnpm strategy:prewarm [0x..] [--force]`，首行 load-local-env，钱包回退 `getWalletClient().account.address`）。
+- **实测全过**：首跑 5 事件全 `generated`（**attempts=1，62.2s < 90s**，并发 3 生效——串行约 135s）；重跑全 `skipped`（**6ms，零 LLM**）；`--force` 全部重生成（62.7s）。`sqlite3` 查出 5 行。API：GET 命中 200 / miss 404 / bad event 400；POST invalid wallet|JSON 400 / 缓存命中 happy path 200（all skipped 3ms）。
+- **耗时口径**：单调用 ~22–35s（与 T1.5 一致），并发 3 把 5 事件压到 ~62s，达标。未触发限流（5 个 attempts=1）。
+- `.gitignore` 补 `!/data/risk-events.json`（db 仍忽略）。
+- 验证：typecheck/lint/build（3 个 route 注册）/verify:schemas 全绿。
 
 ---
 
-### T2.3 - 信号层 · 事件库与触发 API — [TODO]
+### T2.3 - 信号层 · 事件库与触发 API — [TODO]（范围已缩：catalog 在 T2.2 前移完成，本任务只做事件 API + 触发）
 
 **估时**：2 小时  
 **依赖**：T2.2
@@ -761,10 +770,11 @@ Day 2 是最重的一天，建议 Day 1 提前结束（争取在第 22 小时完
 
 ## 当前状态
 
-**Day 1 完成 + T2.1 DONE — 下一步：Day 2 / T2.2。**
+**Day 1 完成 + T2.1 / T2.2 DONE — 下一步：Day 2 / T2.3（范围已缩）。**
 
 - Gate 1 已验证：`pnpm testnet:setup` 建仓（~$500K）、`/api/positions/<wallet>` 返回仓位、`pnpm llm:test` 调通 LLM 拿合法 entry。
 - T2.1 已验证：`pnpm strategy:gen-test`（depeg+slashing 合法、区分达标）、`--force-retry`（重试链路 PASS）、黄金路径冻结 `data/fixtures/golden-wsteth-depeg.json`（D-004）。
+- T2.2 已验证：`pnpm strategy:prewarm` 5 事件全 generated（attempts=1，62s<90s，并发 3）、重跑全 skipped（6ms 零 LLM）、`--force` 重生成；strategy_cache 5 行；3 个 API route 行为正确。
 - 全绿命令：`pnpm typecheck` / `pnpm lint` / `pnpm build` / `pnpm verify:schemas` / `pnpm tools:diff`（schemas match）。
-- **新 session 接 T2.2**：先读 `CLAUDE.md`「当前项目状态」+ `docs/decisions.md` + 本文件 Day 2 段 + T2.1 实现笔记。复用 `generateMatrix`（已带 attempts/ms/usage/rawInput 元数据，可直接进缓存 + 推理面板）。终端用 nvm node（见 AGENTS.md）。逐任务先出计划再实现。
-- **遗留**：①`docs/prompts/strategy-planner.md` iteration log v0.1.1/v0.1.2 的"待验证"待回填（高风险，需确认）；②部分策略 swap 标 `protocol:curve`，T2.4 实现 swap 时定夺归一 / prompt v0.2（黄金路径不受影响）。
+- **新 session 接 T2.3**：catalog（`data/risk-events.json` + `lib/events/catalog.ts`）已在 T2.2 前移建好，**T2.3 只剩事件 API（`/api/events`、`/api/events/[id]/trigger`）+ 触发逻辑**——trigger 即查 `getCachedStrategy(wallet,event_id)` 立即返回。先读 `CLAUDE.md` + `docs/decisions.md` + T2.2 实现笔记。终端用 nvm node（见 AGENTS.md）。逐任务先出计划再实现。
+- **遗留**：部分策略 swap 标 `protocol:curve`，T2.4 实现 swap 时定夺归一到 Uniswap（已确认方案 A）/ prompt v0.2（黄金路径不受影响）。
