@@ -20,7 +20,8 @@
     "strategy:gen-test": "tsx scripts/test-generate-matrix.ts",
     "strategy:prewarm": "tsx scripts/prewarm.ts",
     "exec:test": "tsx scripts/test-build-execution.ts",
-    "sim:test": "tsx scripts/test-simulate.ts"
+    "sim:test": "tsx scripts/test-simulate.ts",
+    "exec:run": "tsx scripts/test-execute.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.100.1",
