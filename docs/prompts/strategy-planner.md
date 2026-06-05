@@ -655,14 +655,14 @@ Please correct these issues and call the tool again. Keep the same approach but 
 ### v0.1.1 — 2026-06-02（文档回灌）
 **变更**：action 范围 6→4（删 `supply`/`borrow`，见 D-003）；`steps.minItems` 1→0（D-009）；参考样例 1/2 的 step2 由 `swap WETH→USDC` 修正为 `WETH→USDT`（D-004，与 repay USDT 自洽）；样例 3 改用空 `steps`。
 **原因**：对齐已确认决策，修正"换 USDC 却还 USDT 债"的逻辑 bug。
-**测试**：⚠️ **待验证**——prompt 改动按维护规则需用测试钱包验证至少 3 个事件，但当前 LLM 调用链路尚未实现，推迟到 T2.x（generateMatrix 跑通后）补做并回填本条。
-**结果**：待 T2.x 验证后填
+**测试**：✅ T2.1 回填——用测试钱包真实仓位（`pnpm strategy:gen-test`）验证 `evt_wsteth_depeg` + `evt_lido_slashing` 两个 wstETH 事件（覆盖本次 action 范围收窄与 Distinguishing 改动）。其余 3 事件（usdc/aave/oracle）的事件 def 在 T2.3 才建，留 T2.2 prewarm 跑全 5 事件时一并验证。
+**结果**：两事件均一次调用（attempts=1）产出合法 `StrategyMatrixEntry`；4-action 范围与空-steps 兼容无回归；depeg/slashing 策略路径区分清晰（详见 v0.1.2 结果）。
 
 ### v0.1.2 — 2026-06-02（T1.5 实测修正）
 **变更**：tool schema 用默认 jsonSchema7（删 `target:'openApi3'`）；API 调用**不传 temperature**；`model` 由 `ANTHROPIC_MODEL` 决定（本网关 `claude-opus-4-8`）；手写 JSON schema 的 `step`/`estimated_execution_time_sec` 改 `exclusiveMinimum:0` 对齐 zod 派生（tools:diff 归零）；记录 `ANTHROPIC_BASE_URL` 勿带 `/v1`。
 **原因**：T1.5 实测网关行为，修正会导致 400/404 的过时建议，保证新 session 照文档即可跑通。
 **测试**：`pnpm llm:test` 实测通过（claude-opus-4-8，stop=tool_use，3 策略 schema 合法）。
-**结果**：已通过（API 层面）；策略质量/区分度仍待 T2.1 系统验证。
+**结果**：已通过。T2.1 系统验证（`pnpm strategy:gen-test`，2026-06-03）：depeg rank-1「保守：先偿债提升HF，小幅减仓」用闲置 USDT 清债 + 撤 20% Curve、保留 wstETH 上行（preserve 0.995）；slashing rank-1 rationale 明写"slashing 不可逆，rank-1 也必须减仓而非持有"、主动卖闲置 LST + 撤 30% 抵押（severity 由 depeg 的 medium 升为 high）——depeg/slashing 判断深度区分达标，**v0.1 暂不升级 v0.2**。冻结样例见 `data/fixtures/golden-wsteth-depeg.json`（D-004 黄金路径）。已知小漂移：部分 swap 的 `protocol` 标 `curve`（schema 合法），执行层 T2.4 归一到 Uniswap SwapRouter02，黄金路径不含 swap 不受影响——详见 `TASKS.md` T2.1 实现笔记。
 
 ---
 
@@ -685,4 +685,6 @@ Please correct these issues and call the tool again. Keep the same approach but 
 
 ## 当前版本
 
-**v0.1.2** — 2026-06-02：在 v0.1.1 基础上按 T1.5 实测修正 API 调用与 tool schema（jsonSchema7 / 不传 temperature / env 模型 / baseURL 无 /v1 / 手写 schema 对齐使 tools:diff 归零）。System prompt 仍最小化（无 embedded example），策略质量待 T2.1 系统验证后评估是否升级 v0.2。已用 `pnpm llm:test` 验证 API 往返。
+**v0.1.2** — 2026-06-02：在 v0.1.1 基础上按 T1.5 实测修正 API 调用与 tool schema（jsonSchema7 / 不传 temperature / env 模型 / baseURL 无 /v1 / 手写 schema 对齐使 tools:diff 归零）。System prompt 仍最小化（无 embedded example）。
+
+**2026-06-03（T2.1 验证回填，prompt 文本未变）**：`pnpm strategy:gen-test` 系统验证 depeg + slashing，策略质量与判断深度区分均达标，**v0.1 暂不升级 v0.2**（详见上方 v0.1.1 / v0.1.2 Iteration Log 结果）。
