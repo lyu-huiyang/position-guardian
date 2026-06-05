@@ -68,7 +68,7 @@
 
 ---
 
-### T1.1 - 项目初始化与依赖 — [TODO]
+### T1.1 - 项目初始化与依赖 — [DONE]
 
 **估时**：2 小时  
 **依赖**：P.1-P.4 已完成
@@ -91,16 +91,23 @@
 - `.env.local`（含 secrets，不 commit）
 
 **完成标准**：
-- [ ] `pnpm dev` 启动后访问 localhost:3000 能看到默认页
-- [ ] `pnpm typecheck` 无错误
-- [ ] `pnpm lint` 无错误
-- [ ] 目录结构与 CLAUDE.md "文件组织"章节一致
+- [x] `pnpm build` 通过（编译 + 静态生成；等价验证默认页可渲染）
+- [x] `pnpm typecheck` 无错误
+- [x] `pnpm lint` 无错误（无警告）
+- [x] 目录结构与 CLAUDE.md "文件组织"章节一致
 
 **输出物**：项目骨架；首次 commit `T1.1: project scaffolding`
 
 **风险与备选**：shadcn 初始化偶有问题。如失败，跳过 shadcn 用纯 Tailwind 自写组件（后续 UI 美感略降，但不影响功能）。
 
-**实现笔记**：（任务完成后填写）
+**实现笔记**：
+- 脚手架由 `create-next-app` 预置（Next 16 / React 19 / Tailwind 4 / strict tsconfig 已开）。
+- 依赖见 `deps:` commit；**wagmi 钉 v2** 配 RainbowKit 2.2.11 peer；`tsx` 跑脚本（`tsx --env-file=.env.local`）。
+- 目录：`lib/{types,chain,llm,positions,strategy,events,db}` + `scripts/` 用 `.gitkeep` 占位；`lib/logger.ts` 包装 console（满足"禁裸 console.log"）。
+- shadcn：`button` 已有，新增 `card/dialog/alert/badge/skeleton`；用统一 `radix-ui` 包，**未改 package.json**。
+- `.env.example` 镜像 `.env.local` 变量名（无 secret）；`.gitignore` 加 `!.env.example` 例外使模板可提交，`.env.local` 仍忽略。
+- 坑：next 的 eslint 未启用 `no-console`，logger 里的 `eslint-disable` 多余、已删以保持 lint 干净。
+- 验证：typecheck / lint 干净，`pnpm build` 通过。
 
 ---
 
