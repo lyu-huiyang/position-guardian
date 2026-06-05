@@ -7,12 +7,12 @@
  * golden path never breaks because simulation is flaky. Only a simulation that
  * SUCCEEDS and shows a reverting tx returns ok:false (a real strategy problem).
  */
-import { toHex, type Address } from 'viem';
+import { toHex, formatUnits, type Address } from 'viem';
 import { simulateBundle, type TenderlySimTx, type TenderlySimResult } from './tenderly';
 import { PRICE_USD } from './prices';
 import { logger } from '@/lib/logger';
 import type { Strategy } from '@/lib/types';
-import { addressToSymbol } from './tokens';
+import { addressToSymbol, TOKEN_DECIMALS } from './tokens';
 import type { TransactionRequest } from './actions/types';
 
 const SIM_TIMEOUT_MS = 8_000;
@@ -36,7 +36,9 @@ export interface SimulationResult {
   ok: boolean; // false ONLY when simulation proved a revert
   mode: 'simulated' | 'estimated';
   txs: SimulatedTx[];
-  totalGasUsd: number;
+  totalGasUnits: number; // REAL gas units from the sim (0 in estimated mode)
+  totalGasUsd: number; // estimate: totalGasUnits × gasPriceGwei (NOT a measured fee)
+  gasPriceGwei: number; // the assumed gas price behind totalGasUsd (demo-grade)
   assetChanges: AssetChange[];
   error?: string;
   failedStep?: number; // 0-based index of the reverting tx
@@ -79,12 +81,31 @@ function estimated(txs: TransactionRequest[], strategy: Strategy): SimulationRes
     ok: true,
     mode: 'estimated',
     txs: baseTxs(txs),
+    totalGasUnits: 0,
     totalGasUsd: strategy.estimated_gas_usd,
+    gasPriceGwei: GAS_PRICE_GWEI,
     assetChanges: [],
   };
 }
 
-/** Wallet-relevant, signed asset deltas from a Tenderly result's assetChanges. */
+/** Human-readable amount: prefer Tenderly's `amount`, else format rawAmount by decimals. */
+function humanAmount(c: { amount?: string; rawAmount?: string }, decimals: number): string {
+  if (c.amount != null) return c.amount;
+  if (c.rawAmount != null) {
+    try {
+      return formatUnits(BigInt(c.rawAmount), decimals);
+    } catch {
+      return c.rawAmount;
+    }
+  }
+  return '0';
+}
+
+/**
+ * Wallet-relevant, signed asset deltas. Only known tokens (resolvable via
+ * addressToSymbol) are surfaced — internal aToken/LP/debt-token transfers are
+ * dropped as noise — and amounts are always decimal-normalized (R2).
+ */
 function normalizeAssetChanges(results: TenderlySimResult[], wallet: Address): AssetChange[] {
   const w = wallet.toLowerCase();
   const out: AssetChange[] = [];
@@ -93,14 +114,13 @@ function normalizeAssetChanges(results: TenderlySimResult[], wallet: Address): A
       const fromW = c.from?.toLowerCase() === w;
       const toW = c.to?.toLowerCase() === w;
       if (!fromW && !toW) continue;
-      const addr = c.assetInfo?.contractAddress;
-      const sym =
-        c.assetInfo?.symbol?.toUpperCase() ??
-        (addr ? addressToSymbol(addr) : undefined) ??
-        (addr ? `${addr.toLowerCase().slice(0, 6)}…` : '???');
+      const symbol = c.assetInfo?.contractAddress
+        ? addressToSymbol(c.assetInfo.contractAddress)
+        : undefined;
+      if (!symbol) continue; // skip internal/unknown tokens (aTokens, Curve LP, debt tokens)
       out.push({
-        symbol: sym,
-        amount: c.amount ?? c.rawAmount ?? '0',
+        symbol,
+        amount: humanAmount(c, c.assetInfo?.decimals ?? TOKEN_DECIMALS[symbol]),
         dollarValue: c.dollarValue,
         direction: toW ? 'in' : 'out',
       });
@@ -115,7 +135,15 @@ export async function simulateStrategyTxs(
   strategy: Strategy
 ): Promise<SimulationResult> {
   if (txs.length === 0) {
-    return { ok: true, mode: 'estimated', txs: [], totalGasUsd: 0, assetChanges: [] };
+    return {
+      ok: true,
+      mode: 'estimated',
+      txs: [],
+      totalGasUnits: 0,
+      totalGasUsd: 0,
+      gasPriceGwei: GAS_PRICE_GWEI,
+      assetChanges: [],
+    };
   }
 
   const simTxs: TenderlySimTx[] = txs.map((t) => ({
@@ -151,7 +179,9 @@ export async function simulateStrategyTxs(
       ok: false,
       mode: 'simulated',
       txs: baseTxs(txs),
+      totalGasUnits: 0,
       totalGasUsd: 0,
+      gasPriceGwei: GAS_PRICE_GWEI,
       assetChanges: [],
       error: `step ${failedStep + 1} (${txs[failedStep].action}) would revert: ${reason}`,
       failedStep,
@@ -171,7 +201,9 @@ export async function simulateStrategyTxs(
     ok: true,
     mode: 'simulated',
     txs: simulatedTxs,
+    totalGasUnits,
     totalGasUsd: totalGasUnits > 0 ? gasUnitsToUsd(totalGasUnits) : strategy.estimated_gas_usd,
+    gasPriceGwei: GAS_PRICE_GWEI,
     assetChanges: normalizeAssetChanges(results, wallet),
   };
 }

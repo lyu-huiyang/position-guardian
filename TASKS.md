@@ -819,4 +819,9 @@ Day 2 是最重的一天，建议 Day 1 提前结束（争取在第 22 小时完
 - **当前 vnet**：`23b433ae…`（精简 setup 后约 15/20）。注意 golden 已执行过 → 当前仓位债已清/LP 已撤；**Day 3 UI 联调或再演示前需 `pnpm testnet:setup` 重建**（免费版每轮彩排都要，D-012；或升级 Tenderly）。
 - **新 session 接 T3.1（Day 3 UI）**：先读 `CLAUDE.md` Demo 优先级 + `docs/decisions.md` D-008（演示 3 事件分层）+ 已有 `app/page.tsx`（T1.4 雏形）/ `components/providers.tsx`。后端 API 全就绪（positions / events / trigger / strategies / execution）。终端用 nvm node。逐任务先出计划再实现。
 - **Day 3 提醒**：① 真 MetaMask 签名 T3.3 用 `useExecuteStrategy`（已建）；② swap 类策略（rank-2/3/slashing）执行时会自动补 1 笔 approve（D-012 砍了预授权）；③ 演示前重建 vnet 恢复仓位。
-- **Day 2 review 已处理（2026-06-03）**：C2 模拟 revert 检测改 `status !== true` 兜底（活探确认 Tenderly revert 返回 `status:false`）；C3 执行后 `clearCachedPositions` 失效仓位缓存（record route + exec 脚本）；Q1 去掉 prewarm/simulate 的双 `getCachedPositions`；Q2 去重（`nowSec` 共享、`addressToSymbol`/`symbolForAddress` 共享、test `makeChecker` 共享、test-gen 复用 `loadMarketSnapshot`）。**C1 deferred**（repay-all 留 dust 债——live verify 实测 borrowed 0.01 USDT 证实；修复需 setup 加 USDT buffer + 重建 vnet，留 Day 3 重建时一并做）。未做：8 路由 `{ok,data}` envelope 抽 helper（低 ROI、改动面大，working code 不动）。
+- **Day 2 review 已处理（2026-06-03）**：C2 模拟 revert 检测改 `status !== true` 兜底（活探确认 Tenderly revert 返回 `status:false`）；C3 执行后 `clearCachedPositions` 失效仓位缓存（record route + exec 脚本）；Q1 去掉 prewarm/simulate 的双 `getCachedPositions`；Q2 去重（`nowSec`、`addressToSymbol`/`symbolForAddress`、test `makeChecker`、复用 `loadMarketSnapshot`）。
+- **C1 + R2 已处理（2026-06-03，新 vnet `78d94e8e`）**：
+  - **C1**（repay-all 留 dust 债）：setup 把闲置 USDT 顶到 80500（> 80k 债），`resolve` 的 repay-all 改用 `maxUint256`（idle ≥ debt 时）→ 0 块 sim 实测 **USDT out = 80000.002274**（含利息全清，无 dust）。
+  - **R2**（gas/asset 诚实度）：`SimulationResult` 增 `totalGasUnits`（真实 gas 单位）+ `gasPriceGwei`（标注 USD 是 25gwei 估算非实测）；`normalizeAssetChanges` 只保留已知代币并按 decimals 格式化 → 0 块 sim 实测 assetChanges 干净（2 项命名代币，无 wei 量级内部 burn）。
+  - 验证均 0 块（sim:test / exec:run --dry），**未花掉 golden 仓位**，Day 3 可直接用当前 vnet。真实上链 no-dust 终验留 Day 3 首次真执行。
+- **review 仍未做（低优先）**：C4（多步 swap→swap 浮点解析，当前 fixture 不触发）；C5（remove_liquidity 非 uniswap_v3 协议无守卫）；R1（generateMatrix event_id 覆盖应改为失败/重试）；8 路由 `{ok,data}` envelope helper（低 ROI）。
