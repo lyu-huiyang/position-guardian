@@ -173,9 +173,13 @@ async function main(): Promise<void> {
     logger.warn('setup', `UniV3 mint failed — falling back to idle USDC/WETH holdings: ${String(err)}`);
   }
 
-  // 5) Pre-approve execution-time spenders (D-005): demo rank-1 signs only actions.
-  await approve(TOKEN_ADDRESSES.WETH, CONTRACTS.UNIV3_SWAP_ROUTER_02, 'WETH->SwapRouter');
-  await approve(TOKEN_ADDRESSES.wstETH, CONTRACTS.UNIV3_SWAP_ROUTER_02, 'wstETH->SwapRouter');
+  // 5) Pre-approve execution-time spenders. D-005 originally pre-approved ALL
+  // spenders; on the free Tenderly tier (20-block cap) we trim the 2 swap-router
+  // approvals to leave block headroom for actually executing the golden path
+  // (D-012). The golden rank-1 (repay + remove_liquidity) needs none of them.
+  // Only the USDT->AAVE(repay) approval is kept; buildExecution's allowance
+  // check auto-inserts a SwapRouter approve at execution time if a swap strategy
+  // (rank-2/3 / slashing) ever needs one.
   await approve(TOKEN_ADDRESSES.USDT, CONTRACTS.AAVE_V3_POOL, 'USDT->AAVE(repay)');
 
   logger.info('setup', 'done. Run `pnpm testnet:verify` to check positions.');

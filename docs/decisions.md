@@ -111,3 +111,12 @@
 - 理由: 钱包可加一个 RPC 指向 Tenderly 的专属网络、不与真主网打架；合约地址由 fork 来源决定，与 chain id 取值无关，仍全为真主网地址。是 fork 测试网的通用做法（Anvil 31337 同理）。
 - 替代方案: 坚持 chain id 1（MetaMask 路由麻烦、易翻车）——未采用。
 - 影响: `lib/types/common.ts` `ChainIdSchema = z.literal(7357)`；`data-contracts.md` 示例 JSON 的 `chain_id` 改 7357；viem 用自定义 chain 对象；wagmi config 用该 chain。
+
+## D-012 — 免费 Tenderly 层：setup 精简 2 笔 swap 预授权以腾块（amends D-005）
+- 日期: 2026-06-03
+- 状态: Accepted（**amends D-005** 的"预授权所有 spender"）
+- Context: 免费 Virtual TestNet 每个 vnet 仅 20 个虚拟块；`setup-testnet` 的真实交易已吃到 ~19/20，没有空间执行黄金路径（golden rank-1 = 2 笔需 2 块），更撑不住 Day 3 的 10 次彩排。
+- 选择: `setup-testnet` 去掉 2 笔 swap-router 预授权（WETH/wstETH → UniV3 SwapRouter02），仅保留 `USDT→AAVE(repay)`。黄金路径（repay + remove_liquidity）不 swap、不受影响；需要 swap 的 rank-2/3 / slashing 策略由 `buildExecution` 的 allowance 检查在执行时自动补 approve（多 1 笔、可接受）。
+- 理由: 在免费层腾出执行黄金路径所需的块；保留 D-005 的核心（黄金路径现场只签动作、无 approve 弹窗）。
+- 替代方案: 升级 Tenderly 拿无限块（最稳，但要花钱，用户暂选免费）；保留全部预授权（黄金路径无块可执行）——均未采用。
+- 影响: `scripts/setup-testnet.ts` 第 5 步；每次重建 vnet 用精简版 setup；Day 3 彩排仍需按需重建 vnet（或后续升级）。
