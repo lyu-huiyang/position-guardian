@@ -87,15 +87,17 @@ export async function resolveStep(step: StrategyStep, ctx: ExecutionContext): Pr
       const debt = findLending(ctx).borrowed.find((b) => b.symbol === p.token);
       if (!debt) throw new Error(`resolve:repay no ${p.token} debt`);
       const all = p.amount_pct_of_debt >= ALL_THRESHOLD;
-      // Cap at the wallet's available balance: variable debt accrues interest, so
-      // a maxUint256 "repay all" would pull slightly more than the idle balance
-      // and revert. Capping repays as much as funds allow (dust debt may remain).
       const idle = ctx.balances.get(p.token) ?? 0;
+      // "Repay all" → maxUint256 so AAVE clears the FULL debt incl. accrued
+      // interest (no dust), but only when idle funds exceed the debt (setup keeps
+      // a buffer, C1); otherwise maxUint256 would pull more than the balance and
+      // revert, so fall back to capping at the available balance.
+      const fullRepay = all && idle >= debt.amount;
       const humanAmount = Math.min(debt.amount * p.amount_pct_of_debt, idle);
       return {
         kind: 'repay',
         token: p.token,
-        amount: toUnits(humanAmount, p.token),
+        amount: fullRepay ? maxUint256 : toUnits(humanAmount, p.token),
         all,
         humanAmount,
       };

@@ -109,6 +109,11 @@ async function main(): Promise<void> {
       args: [TOKEN_ADDRESSES.USDT, parseUnits('80000', DEC.USDT), 2n, 0, me],
     })
   );
+  // Top up idle USDT just above the 80k debt so a "repay all" (maxUint256) can
+  // clear the debt INCLUDING accrued interest with no dust left behind (D-012
+  // review C1). Without this buffer, repay caps at the 80k balance and leaves a
+  // few wei of debt that then blocks a follow-up "withdraw all" (rank-3).
+  await setErc20Balance(TOKEN_ADDRESSES.USDT, me, toHex(parseUnits('80500', DEC.USDT)));
 
   // 3) Curve WETH/stETH LP (coins: 0=WETH, 1=stETH).
   await approve(TOKEN_ADDRESSES.WETH, CONTRACTS.CURVE_WSTETH_POOL, 'WETH->Curve');
