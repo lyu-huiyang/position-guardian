@@ -602,8 +602,8 @@ Please correct these issues and call the tool again. Keep the same approach but 
 - 复杂约束（"3 strategies"、"max 5 steps"、"HF > 1.2"）用英文表达更精确
 - 但**输出内容字段必须中文**：评委是中文用户，UI 是中文
 
-### 为什么 Temperature = 0.3 而非 0
-> ⚠️ **已作废（T1.5 实测）**：claude-opus-4-8 弃用 temperature，调用**不传**该参数。下文为历史背景。
+### 为什么不传 temperature（历史背景：曾考虑 0.3）
+> ⚠️ **当前决定（T1.5 实测）**：claude-opus-4-8 弃用 temperature，调用**不传**该参数。下文为当初考虑 0.3 的历史背景。
 - 0 时模型容易陷入"机械重复"，3 个策略可能除百分比外完全相同
 - 0.3 留少许多样性，让 rank 1/2/3 真有创造性区分
 - 0.5+ 时数值估算（保值率、gas）开始飘移，不利于一致性

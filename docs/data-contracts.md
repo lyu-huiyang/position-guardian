@@ -408,7 +408,7 @@ export type MarketContext = z.infer<typeof MarketContextSchema>;
 - `prices`：DefiLlama `/prices/current`
 - `pools`：DefiLlama `/pools`（筛选 Curve + Uniswap 主池）
 - `aave_markets`：DefiLlama `/protocol/aave-v3` 或 AAVE 子图
-- Demo 用静态快照（演示前一天拉一次保存到 `data/market-snapshot.json`），不实时拉
+- Demo 用静态快照（演示前一天拉一次保存到 `data/market-snapshot.json`），不实时拉（该文件由 T2.1 生成；shape = `MarketContextSchema`）
 
 ---
 
@@ -765,6 +765,6 @@ export function parseLlmOutput<T extends z.ZodTypeAny>(
 ## 当前版本
 
 **v0.2** — 2026-06-02 文档回灌。锁定到 5 个 RiskEvent + **4 个 StrategyAction**（删 supply/borrow，D-003）+ 3 种 Position type。`StrategySchema.steps` 放宽到 `min(0)`（D-009）；rank-1 示例 swap 目标修正为 USDT（D-004）；`chain_id` 改为 7357（D-011，见下）。
-> Schema 已变更：现存 `strategy_cache` 需运行 `pnpm db:reset` 失效旧缓存（目前尚无 DB，仅记录规则）。
+> Schema 已变更：若本地已 `db:init` 过，需运行 `pnpm db:reset` 失效旧缓存（data/ 不入库，fresh clone 时先 `pnpm db:init`）。
 
 **v0.1** — Day 0 初稿。锁定到 5 个 RiskEvent + 6 个 StrategyAction + 3 种 Position type。

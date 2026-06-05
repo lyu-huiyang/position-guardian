@@ -70,7 +70,7 @@ Hackathon 项目，72 小时单人开发，目标：AI Agent × Blockchain 主�
 | LLM API | **Claude API（兼容 baseURL 覆盖）** | 支持 newapi 网关 |
 | 本地链环境 | **Tenderly Virtual Testnet (fork mainnet)** | 状态持久化 + State Override，比 Anvil 在 demo 时稳定 |
 | 用户仓位数据 | **viem 直读 Tenderly RPC** | DeBank 看不到私有 fork 状态；直读链 100% 稳定（见 D-002）|
-| 协议状态数据 | **DefiLlama API** | TVL/利率/流动性数据全免费 |
+| 协议状态数据 | **DefiLlama API（仅离线/可选）** | demo 走预录快照 `data/market-snapshot.json`（D-007），不在演示路径实时拉 |
 
 **反悔成本提示**：表中所有决策若要变更，须先在 `docs/decisions.md` 记录变更原因。
 
@@ -130,8 +130,8 @@ Hackathon 项目，72 小时单人开发，目标：AI Agent × Blockchain 主�
    - 50,000 USDC
    - 30 ETH（用于 LP）
 4. 通过 `tenderly_setStorageAt` 或直接交易交互，构造仓位：
-   - AAVE V3：supply 50 wstETH + 50,000 USDC，borrow 80,000 USDT
-   - Curve：在 stETH/ETH 池注入 LP（约 $95K）
+   - AAVE V3：supply 50 wstETH + 50,000 USDC，borrow 80,000 USDT（注：实测 50k USDC 未被 AAVE 计为 collateral，属 reserve 配置，非 bug）
+   - Curve：在 stETH/ETH 池注入 LP（约 $95K；真实池为 WETH/stETH plain pool `0x828b154…`，见 D-002 与 T1.3 笔记，"wstETH/ETH" 是早期叫法）
    - Uniswap V3：ETH/USDC 仓位（约 $162K）
 5. **预授权所有 spender**（D-005）：给 Curve 池 / Uniswap router / AAVE Pool 打满 approve，使 demo 现场执行 rank-1 只需签 3 笔动作交易、无 approve 弹窗
 
@@ -256,13 +256,18 @@ position-guardian/
 
 ### 客户端初始化（`lib/chain/clients.ts`）
 ```typescript
-import { createPublicClient, createWalletClient, http } from 'viem';
-import { mainnet } from 'viem/chains';
+import { createPublicClient, defineChain, http } from 'viem';
 
-// 注意：mainnet.id 是 1，但我们用 Tenderly Virtual Testnet 的 RPC
-// chain 对象保留 mainnet（地址相同），只换 RPC URL
+// chain id 必须是 7357（D-011）——不要用 viem 的 mainnet(id=1)，否则 wagmi/viem 的 chainId 校验会报错。
+// 真实实现见 lib/chain/chains.ts(tenderlyChain) 与 lib/chain/clients.ts。
+const tenderlyChain = defineChain({
+  id: 7357,
+  name: 'Tenderly Mainnet Fork',
+  nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+  rpcUrls: { default: { http: [process.env.TENDERLY_RPC_URL ?? ''] } },
+});
 export const publicClient = createPublicClient({
-  chain: mainnet,
+  chain: tenderlyChain,
   transport: http(process.env.TENDERLY_RPC_URL),
 });
 
@@ -337,8 +342,8 @@ await tenderlyAdmin.request({
 ```bash
 # === LLM (newapi 网关或 Anthropic 官方) ===
 ANTHROPIC_API_KEY=sk-xxx
-ANTHROPIC_BASE_URL=https://your-newapi-gateway.com/v1   # 留空走官方
-ANTHROPIC_MODEL=claude-opus-4-5                          # 或网关支持的模型
+ANTHROPIC_BASE_URL=https://your-newapi-gateway.com      # host only，勿带 /v1（SDK 自动拼 /v1/messages，带 /v1 会 404）；留空走官方
+ANTHROPIC_MODEL=claude-opus-4-8                          # 网关支持的模型（本项目用 opus-4-8）；注意该模型不传 temperature
 
 # === Tenderly Virtual TestNet (fork mainnet, chain id 7357) ===
 TENDERLY_RPC_URL=https://virtual.mainnet.xx.rpc.tenderly.co/xxx          # Public RPC（前端/viem）
@@ -394,7 +399,7 @@ pnpm testnet:setup          # 执行 scripts/setup-testnet.ts
 pnpm testnet:verify         # 验证测试钱包仓位是否如期
 
 # LLM 预热
-pnpm strategy:prewarm       # 为测试钱包预生成所有事件的策略矩阵
+pnpm strategy:prewarm       # 为测试钱包预生成所有事件的策略矩阵（T2.2 起可用）
 ```
 
 ---
@@ -461,4 +466,4 @@ pnpm strategy:prewarm       # 为测试钱包预生成所有事件的策略矩�
 ---
 
 **首次会话开场建议**（提示用户怎么用这份文档）：
-> 阅读 `CLAUDE.md` 和 `TASKS.md`，然后告诉我你打算如何执行 T1.1，等我确认后再开始。
+> 阅读 `CLAUDE.md`「当前项目状态」与 `TASKS.md` 的 Day 2 段（Day 1 已完成、Milestone Gate 1 已过），然后告诉我你打算如何执行 **T2.1**，等我确认后再开始。

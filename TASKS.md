@@ -35,23 +35,23 @@
 
 这些是"启动键之前"的准备，不计入 72h。但如果 hackathon 当天才做这些，你会损失 3-5 小时不可逆时间。
 
-### P.1 服务账户与 API Key 准备 — [TODO]
+### P.1 服务账户与 API Key 准备 — [DONE]
 - [ ] Anthropic API（通过 newapi 网关）— 拿到 key 和 base URL，测试一次能成功调用
 - [ ] Tenderly — 注册账户，创建 project，记下 account_slug / project_slug / access_key
 - [ ] WalletConnect Cloud — 创建项目，拿到 NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID
 - [ ] 准备一个全新的测试钱包私钥（用 `cast wallet new` 或 metamask 离线生成；**绝不与主网真钱包重合**）
 
-### P.2 Tenderly Virtual Testnet 创建 — [TODO]
+### P.2 Tenderly Virtual Testnet 创建 — [DONE]
 - [ ] 在 Tenderly Dashboard 创建一个新的 Virtual Testnet，fork mainnet 最新区块
 - [ ] 拿到三个 URL：public RPC（供 wagmi/viem 用）、admin RPC（用于 State Override）、explorer URL（用于演示时给评委看交易）
 - [ ] 记下 testnet 的 chain ID（自定义 **7357**，见 D-011；不用 1）
 
-### P.3 开发环境 — [TODO]
+### P.3 开发环境 — [DONE]
 - [ ] macOS 上确保 Node 20+、pnpm 9+、git 已就绪
 - [ ] VS Code / Cursor 安装 + Claude Code 配置好
 - [ ] 浏览器装好 MetaMask（演示时连接 Virtual Testnet 用）
 
-### P.4 项目仓库初始化 — [TODO]
+### P.4 项目仓库初始化 — [DONE]
 - [ ] 在 GitHub 创建空仓库 `position-guardian`，clone 到本地
 - [ ] 把已经准备好的 `CLAUDE.md` / `docs/data-contracts.md` / `docs/prompts/strategy-planner.md` / `TASKS.md` 放进项目根
 - [ ] 写一个最小化 `README.md`（项目名 + 一行描述）
