@@ -246,7 +246,7 @@
 
 ---
 
-### T1.5 - Claude API 客户端 + Tool Definition 派生 — [TODO]
+### T1.5 - Claude API 客户端 + Tool Definition 派生 — [DONE]
 
 **估时**：2 小时  
 **依赖**：T1.2
@@ -261,15 +261,24 @@
 - `scripts/tools-diff.ts`：对比手写 JSON schema（docs/prompts/strategy-planner.md）和 zod 派生 schema，输出差异
 
 **完成标准**：
-- [ ] `pnpm tsx scripts/test-llm.ts` 执行后返回一个合法 StrategyMatrixEntry
-- [ ] `pnpm tsx scripts/tools-diff.ts` 输出 "schemas match" 或差异详情
-- [ ] LLM 客户端支持环境变量切换 baseURL（newapi vs 官方）
+- [x] `pnpm llm:test` 返回合法 StrategyMatrixEntry（claude-opus-4-8，stop=tool_use，3 策略 rank1-3，schema 通过）
+- [x] `pnpm tools:diff` 输出差异详情（5 处 cosmetic 漂移，见笔记）
+- [x] LLM 客户端支持 `ANTHROPIC_BASE_URL` 切换（newapi vs 官方）
 
 **输出物**：LLM 调用链路；diff 工具
 
 **风险与备选**：newapi 网关对 tool_use 的支持可能与官方有细微差异（特别是 `tool_choice` 字段格式）。若失败，临时改用 OpenAI 兼容格式（`response_format: { type: 'json_object' }`）+ JSON mode，schema 校验逻辑不变。**这种降级会影响 prompt 设计，提前测一次确认网关行为**。
 
 **实现笔记**：
+- `lib/llm/client.ts`（Anthropic SDK + baseURL 覆盖）+ `lib/llm/tools.ts`（`zodToJsonSchema(..., {$refStrategy:'none'})` 派生 tool，cast 到 `Anthropic.Tool.InputSchema`）；`scripts/{test-llm,tools-diff}.ts` + `pnpm llm:test`/`tools:diff`。
+- **网关踩坑三连（重要，T2.1 复用）**：
+  1. **`ANTHROPIC_BASE_URL` 不能带 `/v1`**——SDK 自动拼 `/v1/messages`，带 /v1 会变 `/v1/v1/messages` 404。已把 .env.local 改为 host（`https://newapi.elevatesphere.com`）。
+  2. **tool input_schema 必须 jsonSchema7（默认），不能 `target:'openApi3'`**——openApi3 的布尔 `exclusiveMinimum` 不符 draft 2020-12，被 400 拒。（doc §来源 的 openApi3 示例已过时，待 T2.1 一并修正 prompt 文档。）
+  3. **claude-opus-4-8 拒收 `temperature`**（已弃用）——调用不要传 temperature（strategy-planner 推荐的 0.3 对此模型不适用，T2.1 注意）。
+- **env 覆盖加载器** `scripts/load-local-env.ts`：因 Claude Code 等环境预置 `ANTHROPIC_*` 会遮蔽 `--env-file`，LLM 脚本首位 import 它强制用 .env.local 覆盖。
+- 实测：单次调用 ~23s、in 2081 / out 1982 tokens（opus-4-8 偏慢；离线预热可接受，T2.2 并发优化）。
+- tools:diff 的 5 处差异均 cosmetic：`positive()` 派生为数值 `exclusiveMinimum` vs 手写 `minimum:1`（语义同）；`expected_outcome.maxLength` 文档有而 zod 无（真实小漂移，待文档对齐）。
+- 验证：typecheck/lint/build/verify:schemas 全绿。
 
 ---
 
