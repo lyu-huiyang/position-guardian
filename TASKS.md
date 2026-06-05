@@ -111,7 +111,7 @@
 
 ---
 
-### T1.2 - 数据契约实现 — [TODO]
+### T1.2 - 数据契约实现 — [DONE]
 
 **估时**：3 小时  
 **依赖**：T1.1
@@ -128,16 +128,21 @@
 - 写一个最小化 sanity test：`scripts/verify-schemas.ts` 验证 data-contracts.md 中所有示例 JSON 能通过对应 schema
 
 **完成标准**：
-- [ ] 所有 schema 与 data-contracts.md 完全一致
-- [ ] `pnpm typecheck` 无错误
-- [ ] `tsx scripts/verify-schemas.ts` 输出 "All examples pass"
-- [ ] 类型可以从其他文件 import 使用
+- [x] 所有 schema 与 data-contracts.md 完全一致
+- [x] `pnpm typecheck` 无错误（`pnpm lint` 亦无错误）
+- [x] `pnpm verify:schemas` 输出 "All examples pass"
+- [x] 类型可以从其他文件 import 使用（`@/lib/types` barrel）
 
 **输出物**：`lib/types/` 完整代码；`scripts/verify-schemas.ts`
 
 **风险与备选**：discriminated union 的 zod 写法容易踩坑（特别是 `.discriminatedUnion('type', [...])` 需要每个分支都用 `z.literal('xxx')` 标 type 字段）。若失败可降级用 `z.union` + custom refinement。
 
 **实现笔记**：
+- `lib/types/{common,tokens,positions,events,market,strategy,index}.ts` 按 data-contracts.md 逐字落地；类型一律 `z.infer` 推导，无手写类型。
+- `index.ts` re-export 全部 schema + `parseOrThrow` / `parseLlmOutput` helper。
+- `scripts/verify-schemas.ts` 内联 §3 WalletPositions 与 §6 StrategyMatrixEntry 两段示例（chain_id 7357、rank-1 swap 为 USDT），`pnpm verify:schemas` → `All examples pass`；`package.json` 加 `verify:schemas` 脚本。
+- 坑：zod v3 `z.record(enum, val)` 运行时只校验存在的键、不要求枚举全集，故 `composition`/`prices` 用部分 token 的示例可通过；tsx 能解析 tsconfig `@/*` 别名，脚本直接 `import ... from '@/lib/types'`。
+- 验证：typecheck / lint 干净，`pnpm verify:schemas` 通过，`pnpm build` 通过。
 
 ---
 
