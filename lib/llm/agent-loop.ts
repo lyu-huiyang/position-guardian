@@ -108,7 +108,7 @@ export async function runToolCallWithRetry<S extends z.ZodTypeAny>(
           type: 'tool_result',
           tool_use_id: toolUse.id,
           is_error: true,
-          content: `${RETRY_PREFIX}\n${parsed.errors.map((e) => `- ${e}`).join('\n')}\n\nPlease correct these issues and call the tool again. Keep the same approach but fix the specific problems above.`,
+          content: `${RETRY_PREFIX}\n${parsed.errors.map((e) => `- ${e}`).join('\n')}\n\nFix these specific problems, keeping the same overall approach. Then call the tool again and output the COMPLETE tool input with ALL required fields — not just the corrected ones. A partial object will fail validation.`,
         },
       ],
     });
