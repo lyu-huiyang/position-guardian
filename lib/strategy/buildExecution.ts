@@ -19,6 +19,13 @@ import { buildSwap } from '@/lib/chain/actions/swap';
 import { buildRemoveLiquidity } from '@/lib/chain/actions/removeLiquidity';
 import type { ExecutionContext, TransactionRequest } from '@/lib/chain/actions/types';
 
+// A swap's output amount is only a PRICE_USD-based estimate (real output depends
+// on pool price/slippage, unknowable at build time). Credit it to the running
+// balance with a haircut so a LATER "100% of balance" swap of this token resolves
+// an amountIn below the real balance — under-pulling (tiny residual) instead of
+// over-pulling and reverting (review C4). Single/terminal swaps are unaffected.
+const SWAP_OUTPUT_HAIRCUT = 0.97;
+
 /** Build an ExecutionContext seeded with the wallet's idle balances. */
 export function makeContext(wallet: Address, positions: WalletPositions): ExecutionContext {
   const balances = new Map<TokenSymbol, number>();
@@ -87,7 +94,7 @@ export async function buildExecution(
         if (approve) txs.push(approve);
         txs.push(...buildSwap(r, ctx.wallet));
         applyDelta(ctx, r.fromToken, -r.humanIn);
-        applyDelta(ctx, r.toToken, r.humanOut);
+        applyDelta(ctx, r.toToken, r.humanOut * SWAP_OUTPUT_HAIRCUT);
         break;
       }
       case 'remove_curve': {

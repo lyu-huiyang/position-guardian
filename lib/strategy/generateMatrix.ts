@@ -36,8 +36,16 @@ export async function generateMatrix(
   market: MarketContext,
   event: RiskEventDef
 ): Promise<GenerateMatrixResult> {
+  // Require the entry to target the requested event. A mismatch is fed back to
+  // the model as a validation error and retried; if it never matches we return
+  // null rather than silently relabel mismatched content (review R1) — relabeling
+  // could cache e.g. depeg "wait for recovery" steps under a slashing event.
+  const schema = StrategyMatrixEntrySchema.refine((e) => e.event_id === event.id, {
+    message: `event_id must be "${event.id}"`,
+  });
+
   const res = await runToolCallWithRetry({
-    schema: StrategyMatrixEntrySchema,
+    schema,
     system: STRATEGY_PLANNER_SYSTEM_PROMPT,
     tool: generateStrategyMatrixEntryTool,
     toolName: TOOL_NAME,
@@ -59,15 +67,6 @@ export async function generateMatrix(
       `failed for ${event.id} after ${res.attempts} attempt(s) in ${res.ms}ms`
     );
     return { entry: null, ...meta };
-  }
-
-  // Belt-and-suspenders: the LLM may target a different event than requested.
-  if (res.data.event_id !== event.id) {
-    logger.warn(
-      'generateMatrix',
-      `event_id mismatch: asked ${event.id}, got ${res.data.event_id} — overriding to requested`
-    );
-    res.data.event_id = event.id;
   }
 
   logger.info(

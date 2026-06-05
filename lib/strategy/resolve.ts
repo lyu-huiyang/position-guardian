@@ -147,6 +147,14 @@ export async function resolveStep(step: StrategyStep, ctx: ExecutionContext): Pr
         const burn = (liquidity * BigInt(Math.round(p.amount_pct * 1e6))) / 1_000_000n;
         return { kind: 'remove_univ3', tokenId: pos.token_id, liquidity: burn };
       }
+      // Only curve and uniswap_v3 hold LP. ProtocolSchema also permits aave_v3/
+      // lido, so guard explicitly rather than silently treating those as Curve
+      // (review C5) — a mis-tagged step would otherwise burn the Curve LP.
+      if (step.protocol !== 'curve') {
+        throw new Error(
+          `resolve:remove_liquidity unsupported protocol "${step.protocol}" (expected curve or uniswap_v3)`
+        );
+      }
       // Curve stETH/ETH plain pool: coins are [WETH (0), stETH (1)].
       const pos = findCurve(ctx);
       const preferToken: TokenSymbol = p.prefer_token ?? 'WETH';

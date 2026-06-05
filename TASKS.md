@@ -824,4 +824,9 @@ Day 2 是最重的一天，建议 Day 1 提前结束（争取在第 22 小时完
   - **C1**（repay-all 留 dust 债）：setup 把闲置 USDT 顶到 80500（> 80k 债），`resolve` 的 repay-all 改用 `maxUint256`（idle ≥ debt 时）→ 0 块 sim 实测 **USDT out = 80000.002274**（含利息全清，无 dust）。
   - **R2**（gas/asset 诚实度）：`SimulationResult` 增 `totalGasUnits`（真实 gas 单位）+ `gasPriceGwei`（标注 USD 是 25gwei 估算非实测）；`normalizeAssetChanges` 只保留已知代币并按 decimals 格式化 → 0 块 sim 实测 assetChanges 干净（2 项命名代币，无 wei 量级内部 burn）。
   - 验证均 0 块（sim:test / exec:run --dry），**未花掉 golden 仓位**，Day 3 可直接用当前 vnet。真实上链 no-dust 终验留 Day 3 首次真执行。
-- **review 仍未做（低优先）**：C4（多步 swap→swap 浮点解析，当前 fixture 不触发）；C5（remove_liquidity 非 uniswap_v3 协议无守卫）；R1（generateMatrix event_id 覆盖应改为失败/重试）；8 路由 `{ok,data}` envelope helper（低 ROI）。
+- **C4 + C5 + R1 已处理（2026-06-03）**：
+  - **C5**：`resolve` 的 `remove_liquidity` 对非 `curve`/`uniswap_v3` 协议显式 throw（不再静默走 Curve）。0 块实测：`remove_liquidity@lido` → throw。
+  - **R1**：`generateMatrix` 传**带 event_id 校验的 refined schema** 给重试循环——不匹配会回喂错误重试，最终仍不匹配则返回 `null`（不再静默改写 event_id 掩盖 depeg/slashing 判断错误）。0 块实测：refine 拒错事件、纳对事件。
+  - **C4**：`buildExecution` 给 swap 产出的 running-balance 记账打 0.97 折（haircut），使下游「100% of balance」swap **欠拉而非过拉 revert**（多步 swap→swap 链才触发，当前 fixture 不涉及；终端 swap 不受影响）。
+  - 回归：sim:test / exec:run --dry / typecheck / lint / build / verify:schemas 全绿，golden 路径无变化。
+- **review 仍未做（低优先）**：8 路由 `{ok,data}` envelope helper（低 ROI，working code 不动）。
