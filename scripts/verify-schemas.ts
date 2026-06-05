@@ -92,7 +92,7 @@ const strategyMatrixEntryExample: unknown = {
   exposure_pct: 0.382,
   severity: 'high',
   human_readable_brief:
-    '你的钱包中 38.2% 的资产（约 $186K）暴露于 wstETH 脱锚风险——主要是 AAVE 上抵押的 50 枚 wstETH 和 Curve 上的 wstETH/ETH LP。Curve 池子目前流动性尚可（TVL $120M），建议优先撤 LP 再处理 AAVE 抵押。我为你准备了三套方案，从稳健到激进。',
+    '你的钱包中 38.2% 的资产（约 $186K）暴露于 wstETH 脱锚风险——主要是 AAVE 上抵押的 50 枚 wstETH 和 Curve 上的 stETH/ETH LP。Curve 池子目前流动性尚可（TVL $120M），建议优先撤 LP 再处理 AAVE 抵押。我为你准备了三套方案，从稳健到激进。',
   strategies: [
     {
       rank: 1,

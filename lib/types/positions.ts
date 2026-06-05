@@ -38,7 +38,7 @@ export const LpV2PositionSchema = z.object({
   protocol: z.enum(['curve']),
   chain_id: ChainIdSchema,
   pool_address: AddressSchema,
-  pool_name: z.string(), // 例: 'wstETH/ETH'
+  pool_name: z.string(), // 例: 'stETH/ETH'
   lp_token_balance: z.number().nonnegative(),
   composition: z.record(TokenSymbolSchema, PercentageSchema), // 当前池组成比例
   value_usd: z.number().nonnegative(),
