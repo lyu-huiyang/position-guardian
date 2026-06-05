@@ -33,7 +33,10 @@ pnpm-debug.log*
 !.env.example
 
 # local data (sqlite db + WAL, generated at runtime)
-/data/
+/data/*
+# committed source artifacts under data/ (pre-recorded snapshot + golden fixture)
+!/data/market-snapshot.json
+!/data/fixtures/
 
 # typescript
 *.tsbuildinfo

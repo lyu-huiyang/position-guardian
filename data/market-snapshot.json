@@ -1,0 +1,52 @@
+{
+  "snapshot_at": 1780358400,
+  "prices": {
+    "WETH": 3400,
+    "wstETH": 3600,
+    "stETH": 3400,
+    "USDC": 1,
+    "USDT": 1,
+    "DAI": 1
+  },
+  "pools": [
+    {
+      "address": "0x828b154032950C8ff7CF8085D841723Db2696056",
+      "name": "stETH/ETH",
+      "tvl_usd": 120000000,
+      "volume_24h_usd": 15000000,
+      "composition_imbalance": 0.02
+    },
+    {
+      "address": "0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640",
+      "name": "USDC/WETH 0.05%",
+      "tvl_usd": 300000000,
+      "volume_24h_usd": 250000000,
+      "composition_imbalance": 0.01
+    }
+  ],
+  "aave_markets": [
+    {
+      "asset": "wstETH",
+      "utilization": 0.45,
+      "supply_apy": 0.001,
+      "borrow_apy": 0.003,
+      "ltv_cap": 0.785
+    },
+    {
+      "asset": "USDC",
+      "utilization": 0.85,
+      "supply_apy": 0.042,
+      "borrow_apy": 0.058,
+      "ltv_cap": 0.77
+    },
+    {
+      "asset": "USDT",
+      "utilization": 0.9,
+      "supply_apy": 0.051,
+      "borrow_apy": 0.067,
+      "ltv_cap": 0.74
+    }
+  ],
+  "wsteth_eth_rate": 1.0588,
+  "wsteth_eth_market_rate": 1.0585
+}

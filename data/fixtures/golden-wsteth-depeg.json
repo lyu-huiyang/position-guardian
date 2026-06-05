@@ -1,0 +1,176 @@
+{
+  "event_id": "evt_wsteth_depeg",
+  "affected_position_ids": [
+    "pos_001",
+    "pos_002"
+  ],
+  "total_exposure_usd": 275198.59,
+  "exposure_pct": 0.6077,
+  "severity": "medium",
+  "strategies": [
+    {
+      "rank": 1,
+      "name": "保守：先偿债提升HF，小幅减仓",
+      "rationale": "wstETH 脱锚属市场性事件，脱锚有望修复，当前 HF 1.73 较健康。用闲置 80000 USDT 偿还 AAVE 全部 USDT 债务，HF 大幅抬升，再从 Curve 池小额撤出 20% 锁定部分收益，保留 wstETH 抵押上行。",
+      "steps": [
+        {
+          "step": 1,
+          "action": "repay",
+          "protocol": "aave_v3",
+          "position_id": "pos_001",
+          "params": {
+            "token": "USDT",
+            "amount_pct_of_debt": 1
+          },
+          "expected_outcome": "用闲置 USDT 还清 8 万美元债务，HF 升至无杠杆状态，消除清算风险"
+        },
+        {
+          "step": 2,
+          "action": "remove_liquidity",
+          "protocol": "curve",
+          "position_id": "pos_002",
+          "params": {
+            "amount_pct": 0.2,
+            "min_received_pct_of_quote": 0.97,
+            "prefer_token": "WETH"
+          },
+          "expected_outcome": "从 stETH/ETH 池撤出约 20%（约 1.9 万美元），偏好 WETH 减少 stETH 侧暴露"
+        }
+      ],
+      "expected_value_preserved_pct": 0.995,
+      "estimated_gas_usd": 35,
+      "estimated_execution_time_sec": 30,
+      "risk_warning": "保留 50 wstETH 抵押与大部分 Curve 仓位，若脱锚进一步扩大至历史 7% 水平，抵押估值与 HF 仍会下降。"
+    },
+    {
+      "rank": 2,
+      "name": "中度：还债+撤半数Curve并换稳定币",
+      "rationale": "脱锚可能修复但风险上升，先还清 USDT 债务消除清算压力，再撤出 50% Curve 流动性（偏好 WETH），将撤出与闲置的 stETH 敞口换为 USDC，保留约半数 wstETH 上行潜力。",
+      "steps": [
+        {
+          "step": 1,
+          "action": "repay",
+          "protocol": "aave_v3",
+          "position_id": "pos_001",
+          "params": {
+            "token": "USDT",
+            "amount_pct_of_debt": 1
+          },
+          "expected_outcome": "还清 8 万美元 USDT 债务，HF 升至无杠杆，AAVE 端无清算风险"
+        },
+        {
+          "step": 2,
+          "action": "remove_liquidity",
+          "protocol": "curve",
+          "position_id": "pos_002",
+          "params": {
+            "amount_pct": 0.5,
+            "min_received_pct_of_quote": 0.97,
+            "prefer_token": "WETH"
+          },
+          "expected_outcome": "撤出约 4.76 万美元 Curve 流动性，偏好 WETH 降低 stETH 暴露"
+        },
+        {
+          "step": 3,
+          "action": "withdraw",
+          "protocol": "aave_v3",
+          "position_id": "pos_001",
+          "params": {
+            "token": "wstETH",
+            "amount_pct_of_supplied": 0.4
+          },
+          "expected_outcome": "提取约 20 wstETH（约 7.2 万美元），无债务后 HF 不受影响"
+        },
+        {
+          "step": 4,
+          "action": "swap",
+          "protocol": "curve",
+          "position_id": "pos_001",
+          "params": {
+            "from_token": "wstETH",
+            "to_token": "USDC",
+            "amount_pct_of_balance": 1,
+            "max_slippage_bps": 100
+          },
+          "expected_outcome": "将提取的 wstETH 换为 USDC 锁定价值，规避进一步脱锚"
+        }
+      ],
+      "expected_value_preserved_pct": 0.982,
+      "estimated_gas_usd": 80,
+      "estimated_execution_time_sec": 60,
+      "risk_warning": "仍保留约 30 wstETH 抵押与半数 Curve 仓位，脱锚扩大时这部分价值会缩水；换币时按当前折价市价成交可能锁定部分损失。"
+    },
+    {
+      "rank": 3,
+      "name": "激进：全量解杠杆并清空wstETH/stETH",
+      "rationale": "若判断脱锚将恶化至历史 7% 水平，最大化保护：还清债务后全额提取 wstETH 抵押、清空全部 Curve 流动性，并将所有 wstETH/stETH 敞口换为 USDC，接受较高 gas 与按折价市价成交的成本。",
+      "steps": [
+        {
+          "step": 1,
+          "action": "repay",
+          "protocol": "aave_v3",
+          "position_id": "pos_001",
+          "params": {
+            "token": "USDT",
+            "amount_pct_of_debt": 1
+          },
+          "expected_outcome": "还清 8 万美元债务，解除杠杆，HF 不再受 wstETH 估值影响"
+        },
+        {
+          "step": 2,
+          "action": "remove_liquidity",
+          "protocol": "curve",
+          "position_id": "pos_002",
+          "params": {
+            "amount_pct": 1,
+            "min_received_pct_of_quote": 0.95,
+            "prefer_token": "WETH"
+          },
+          "expected_outcome": "清空全部约 9.52 万美元 Curve 流动性，全部以 WETH 取出"
+        },
+        {
+          "step": 3,
+          "action": "withdraw",
+          "protocol": "aave_v3",
+          "position_id": "pos_001",
+          "params": {
+            "token": "wstETH",
+            "amount_pct_of_supplied": 1
+          },
+          "expected_outcome": "全额提取 50 wstETH（约 18 万美元），无债务后可安全提取"
+        },
+        {
+          "step": 4,
+          "action": "swap",
+          "protocol": "curve",
+          "position_id": "pos_001",
+          "params": {
+            "from_token": "wstETH",
+            "to_token": "USDC",
+            "amount_pct_of_balance": 1,
+            "max_slippage_bps": 150
+          },
+          "expected_outcome": "全部 wstETH 换为 USDC，彻底退出 wstETH 敞口"
+        },
+        {
+          "step": 5,
+          "action": "swap",
+          "protocol": "curve",
+          "position_id": "pos_002",
+          "params": {
+            "from_token": "stETH",
+            "to_token": "USDC",
+            "amount_pct_of_balance": 1,
+            "max_slippage_bps": 150
+          },
+          "expected_outcome": "将 Curve 撤出及闲置的 stETH 全部换为 USDC，完成全量去风险"
+        }
+      ],
+      "expected_value_preserved_pct": 0.965,
+      "estimated_gas_usd": 130,
+      "estimated_execution_time_sec": 90,
+      "risk_warning": "在脱锚期间按折价市价成交将永久锁定约 3% 以上的折让损失；若脱锚随后修复，将错失反弹收益。gas 与滑点成本显著高于保守方案。"
+    }
+  ],
+  "human_readable_brief": "钱包对 wstETH/stETH 总敞口约 27.5 万美元（占总资产 61%），主要来自 AAVE 上 50 wstETH 抵押（pos_001）与 Curve stETH/ETH 池（pos_002）。当前 HF 1.73 尚健康，且 wsteth 脱锚为市场性事件、可能修复。三套方案：保守方案用闲置 8 万 USDT 还清债务并小幅撤 Curve，保留上行；中度方案进一步撤半数 Curve 并将约 40% wstETH 抵押换为 USDC；激进方案全量解杠杆、清空全部 wstETH/stETH 换为 USDC，接受约 3.5% 折价与较高 gas 成本。Uniswap V3 的 USDC/WETH 仓位（pos_003）不直接受本事件影响，未纳入操作。"
+}

@@ -299,7 +299,7 @@
 
 ---
 
-### T2.1 - 离线层 · 策略生成核心 — [TODO]
+### T2.1 - 离线层 · 策略生成核心 — [DONE]
 
 **估时**：4 小时  
 **依赖**：T1.5
@@ -328,6 +328,16 @@
 - 如果输出区分度差（rank 2 和 rank 1 几乎一样），先验证不是 prompt 问题，再考虑升级到 v0.2 prompt。**升级 prompt 是高风险动作，需先确认**。
 
 **实现笔记**：
+- 新增 `lib/strategy/prompt.ts`（v0.1 system prompt 逐字落地 + `buildUserMessage`）、`lib/llm/agent-loop.ts`（通用 call→validate→retry，≤2 重试 / ≤3 调用，不传 temperature、model 走 env）、`lib/strategy/generateMatrix.ts`（单事件生成，返回 `{entry|null, model, attempts, ms, usage, rawInput}`——比 spec 的"返回 null"多带元数据供 T2.2 缓存 / T3.5 推理面板用，失败仍 `entry:null`）。
+- 静态 `data/market-snapshot.json`（中性健康基线，5 事件共用；价格对齐 `lib/chain/prices.ts`、池地址用真实 Curve `0x828b154…` 与 UniV3 `0x88e6A0c2…`），脚本里用 `MarketContextSchema` 校验。
+- 验证脚本 `scripts/test-generate-matrix.ts`（`pnpm strategy:gen-test`）：拉测试钱包真实仓位（`fetchFromChain`，总值 $452,869）→ 生成 depeg + slashing → 打印 3 策略 → 冻结 depeg 为 `data/fixtures/golden-wsteth-depeg.json`（D-004）。`--force-retry` 单独验重试链路。事件 def 内联（取自 risk-events.md），完整目录留 T2.3。
+- **depeg vs slashing 区分清晰**（判断深度达标）：depeg rank-1「保守：先偿债提升HF，小幅减仓」保留 wstETH 上行（脱锚可能修复，preserve 0.995）；slashing rank-1「保守减仓」rationale 明写"slashing 不可逆，rank-1 也必须减仓而非持有"、主动卖闲置 LST + 撤 30% 抵押（severity high）。
+- **黄金路径 fixture（D-004）**：depeg rank-1 = `repay USDT 100%`（用闲置 80k USDT 直接清债，比 doc 样例的 swap→repay 更干净）+ `remove_liquidity curve 20%`；两步 `amount_pct` 均可干净转 calldata，HF 只升不降（repay-only on AAVE，Curve 撤出独立），冻结为执行层黄金样本。
+- **重试链路踩坑（重要）**：起初注入的失败信息是"forced failure, regenerate the same output"这类**模糊指令**，模型在续聊中产出**残缺 tool_use**（缺 strategies/total_exposure_usd），3 次都没恢复。改成**真实可执行的 zod 字段错误**（`human_readable_brief: max 50 chars`）后，模型一次性 self-correct，2 次调用恢复。结论：retry 机制本身健全；真实路径 `parseLlmOutput` 反馈的就是具体字段错误，恢复良好——**反馈越具体越好，勿给模糊指令**。
+- **耗时**：depeg 35.3s / slashing 32.3s，**超出"<15s"完成标准**。按 Day-2 启动前与用户确认：opus-4-8 单调用本就 ~23s（T1.5），离线预热 + D-007 缓存路径不要求快，记为**已知偏差、可接受**，不擅自换模型/参数。
+- **观察（非阻塞，留给 T2.4 / prompt v0.2）**：部分策略把 swap 的 `protocol` 标为 `curve`（如 stETH→USDC），但执行层 swap 走 Uniswap SwapRouter02；schema 合法（ProtocolSchema 含 curve）。黄金路径 depeg rank-1 不含 swap，不受影响。T2.4 实现 swap 时需决定是否归一到 uniswap_v3，或在 prompt v0.2 收紧（高风险动作，届时确认）。
+- **待确认（高风险，未自行改）**：`docs/prompts/strategy-planner.md` 的 iteration log v0.1.1/v0.1.2 标注"待 T2.x 验证"，本任务已用测试钱包验证 v0.1（depeg/slashing 通过、区分达标），回填该 log 属"修改 docs/prompts/"高风险动作，留待用户确认后补。
+- 验证：`pnpm strategy:gen-test`（depeg+slashing 均 attempts=1 合法）、`--force-retry` PASS；`typecheck`/`lint`/`build`/`verify:schemas` 全绿。`.gitignore` 由 `/data/` 改 `/data/*` + 例外，使 db 仍忽略、snapshot/fixture 入库。
 
 ---
 
@@ -751,8 +761,10 @@ Day 2 是最重的一天，建议 Day 1 提前结束（争取在第 22 小时完
 
 ## 当前状态
 
-**Day 1 完成（T1.1–T1.5 全部 DONE）— Milestone Gate 1 通过。下一步：Day 2 / T2.1。**
+**Day 1 完成 + T2.1 DONE — 下一步：Day 2 / T2.2。**
 
 - Gate 1 已验证：`pnpm testnet:setup` 建仓（~$500K）、`/api/positions/<wallet>` 返回仓位、`pnpm llm:test` 调通 LLM 拿合法 entry。
+- T2.1 已验证：`pnpm strategy:gen-test`（depeg+slashing 合法、区分达标）、`--force-retry`（重试链路 PASS）、黄金路径冻结 `data/fixtures/golden-wsteth-depeg.json`（D-004）。
 - 全绿命令：`pnpm typecheck` / `pnpm lint` / `pnpm build` / `pnpm verify:schemas` / `pnpm tools:diff`（schemas match）。
-- **新 session 接 Day 2**：先读 `CLAUDE.md`「当前项目状态」+ `docs/decisions.md` + 本文件 Day 2 段 + `docs/prompts/strategy-planner.md`（已按 T1.5 实测修正：jsonSchema7 / 不传 temperature / 模型走 env / baseURL 无 /v1）。终端用 nvm node（见 AGENTS.md）。然后从 **T2.1** 开始，逐任务先出计划再实现。
+- **新 session 接 T2.2**：先读 `CLAUDE.md`「当前项目状态」+ `docs/decisions.md` + 本文件 Day 2 段 + T2.1 实现笔记。复用 `generateMatrix`（已带 attempts/ms/usage/rawInput 元数据，可直接进缓存 + 推理面板）。终端用 nvm node（见 AGENTS.md）。逐任务先出计划再实现。
+- **遗留**：①`docs/prompts/strategy-planner.md` iteration log v0.1.1/v0.1.2 的"待验证"待回填（高风险，需确认）；②部分策略 swap 标 `protocol:curve`，T2.4 实现 swap 时定夺归一 / prompt v0.2（黄金路径不受影响）。
