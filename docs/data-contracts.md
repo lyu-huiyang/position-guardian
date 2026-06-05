@@ -265,9 +265,9 @@ export type WalletPositions = z.infer<typeof WalletPositionsSchema>;
       "protocol": "curve",
       "chain_id": 7357,
       "pool_address": "0x828b154032950C8ff7CF8085D841723Db2696056",
-      "pool_name": "wstETH/ETH",
+      "pool_name": "stETH/ETH",
       "lp_token_balance": 12.5,
-      "composition": { "wstETH": 0.51, "WETH": 0.49 },
+      "composition": { "stETH": 0.51, "WETH": 0.49 },
       "value_usd": 95000
     },
     {

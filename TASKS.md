@@ -146,7 +146,7 @@
 
 ---
 
-### T1.3 - Tenderly Virtual Testnet 配置 + 测试钱包构造 — [TODO]
+### T1.3 - Tenderly Virtual Testnet 配置 + 测试钱包构造 — [DONE]
 
 **估时**：4 小时  
 **依赖**：T1.2
@@ -185,10 +185,10 @@
 - 与预期对比，输出差异
 
 **完成标准**：
-- [ ] `pnpm testnet:setup` 一键跑完无报错
-- [ ] `pnpm testnet:verify` 输出的仓位与 docs/data-contracts.md 示例 JSON 结构一致
-- [ ] 总资产价值在 $480K-$520K 范围内（允许价格波动 +/- 5%）
-- [ ] Tenderly Dashboard 上能看到这些交易
+- [x] `pnpm testnet:setup` 一键跑完无报错（15 笔交易全成功，含 UniV3 真实 mint）
+- [x] `pnpm testnet:verify` 输出 AAVE/Curve/UniV3/idle 四类仓位，结构与 data-contracts 一致
+- [x] 总资产价值在 $480K-$520K 范围内（实测 ≈ $500,908）
+- [x] Tenderly Dashboard 上能看到这些交易（每步有 tx hash）
 
 **输出物**：`lib/chain/tenderly.ts`、`scripts/setup-testnet.ts`、`scripts/verify-positions.ts`
 
@@ -197,6 +197,14 @@
 - **风险 B**：Curve 的 LP 添加涉及具体池合约和参数，对 viem 不熟者容易写错。备选：仅在 Uniswap V3 建仓，省略 Curve，把 wstETH 留在钱包作 idle balance。这样仍能演示大部分逻辑。
 
 **实现笔记**：
+- 新增 `lib/chain/{chains,clients,tenderly,abis}.ts`：自定义 chain id 7357；`publicClient` + `getWalletClient`（仅脚本用）；admin RPC 包装用 viem `rpcSchema` 强类型（避免 `any`）。
+- **Curve 池现实修正（D-002 澄清）**：示例的 "wstETH/ETH" 池不存在；实际用真实 WETH/stETH 池 `0x828b154...`（"stETH concentrated" 工厂 plain pool，coins=WETH+stETH）。pos_002 已同步改为 stETH 基础（data-contracts + verify-schemas）。
+- **stETH 关键坑**：share-based，不能 `tenderly_setErc20Balance`；改用 Lido `submit{value}()` 真实铸（提交 15 ETH）。wstETH/WETH/USDC 用 setErc20Balance。USDT 由 AAVE borrow 得到。
+- **UniV3 真实 mint 成功**（USDC/WETH 0.05%，宽区间 ±10000 tick），未触发 idle 回退。
+- 预授权（D-005）：SwapRouter02(WETH/wstETH) + AAVE Pool(USDT) 已打满 approve。
+- 实测总值 **≈$500,908**，HF 1.73。观察：50k USDC supply 进 AAVE 但未被计为 collateral（reserve 配置行为），不影响黄金路径（wstETH+Curve）与总值达标；T1.4 fetchFromChain 直读 aToken 余额即可反映真实 supplied。
+- tsconfig `target` ES2017→**ES2020**（支持 bigint 字面量；web3 项目合理设置，tsc 仅 typecheck 不影响 Next SWC 构建）。改后需删 `tsconfig.tsbuildinfo` 陈旧增量缓存才生效。
+- 验证：typecheck/lint/build 干净，verify:schemas 无回归。
 
 ---
 

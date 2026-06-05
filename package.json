@@ -10,7 +10,9 @@
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
-    "verify:schemas": "tsx scripts/verify-schemas.ts"
+    "verify:schemas": "tsx scripts/verify-schemas.ts",
+    "testnet:setup": "tsx --env-file=.env.local scripts/setup-testnet.ts",
+    "testnet:verify": "tsx --env-file=.env.local scripts/verify-positions.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.100.1",
