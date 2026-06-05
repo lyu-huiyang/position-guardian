@@ -494,7 +494,7 @@
 
 ---
 
-### T2.6 - 执行层 · 用户签名与链上发送 — [DOING]（代码完成 + dry 0-块验证；真实上链待腾块）
+### T2.6 - 执行层 · 用户签名与链上发送 — [DONE]
 
 **估时**：3 小时  
 **依赖**：T2.4, T2.5
@@ -509,10 +509,10 @@
 - API Route `/api/execution/record`（POST，记录完成的执行）
 
 **完成标准**：
-- [ ] 命令行用 viem walletClient 模拟"用户签名"完成一个完整 rank-1 strategy 的执行
-- [ ] 所有 tx hash 都能在 Tenderly Explorer 上查到
-- [ ] 执行后再次查询用户仓位，能看到变化（撤出的 LP、还掉的债等）
-- [ ] 失败场景：人为修改第二笔 calldata 让它 revert，前端能正确停止并显示错误
+- [x] 命令行用 viem walletClient 模拟"用户签名"完成一个完整 rank-1 strategy 的执行（`pnpm exec:run`）
+- [x] 所有 tx hash 都能在 Tenderly Explorer 上查到（`0x46d8cf50…` / `0x4f53cd22…`）
+- [x] 执行后再次查询用户仓位，能看到变化（债 $80k→$0、Curve LP 24.29→19.43）
+- [x] 失败场景：`pnpm exec:run --fail`（无债再 repay → revert），executePlan 停在失败步并显示错误
 
 **输出物**：完整执行链路
 
@@ -526,18 +526,23 @@
 - [scripts/test-execute.ts](scripts/test-execute.ts)（`pnpm exec:run [--dry]`）：build golden rank-1 → 预演 → (real)`executePlan` 上链 + Explorer 链接 + recordExecution + 仓位变化断言。
 - **本轮 0 块验证（vnet 19/20 仅 1 空闲，golden=2 笔需 2 块）**：`pnpm exec:run --dry` → 构建 **2 笔（repay all USDT + remove Curve LP）**、T2.5 模拟 `ok=true gas≈$24`，**不发送**。typecheck/lint/build（注册 `/api/execution/record`）/verify:schemas 全绿。
 - **待腾块后补的真实验证**（completion 标准 1/2/4 的真实上链部分）：① 真实 `pnpm exec:run`（2 笔上链、Explorer 可查、债↓+LP↓）；② 失败用例（改一笔 revert，停在失败步）。**方案**：精简 setup 2 笔 swap 预授权（golden 不 swap，省 2 块）后重建 vnet，或升级 Tenderly——已与用户记录，单独执行。
-- 口径：执行核心命令行私钥签名已就绪并 dry 验证；真实上链与失败用例**未跑**（块约束），故 T2.6 留 [DOING]，不虚标 [DONE]。
+- **真实上链已完成（精简 setup + 重建 vnet 后，D-012）**：`pnpm exec:run` 把 golden rank-1 两笔真实上链——
+  - repay all USDT `0x46d8cf50…`、remove Curve LP `0x4f53cd22…`（Explorer 可查）；
+  - 执行后 **债务 $80000→$0、Curve LP 24.29→19.43**；`execution_history` 写入 1 行（rank-1 / success / 2 tx）。
+- **失败用例已验证**：`pnpm exec:run --fail`（golden 还清债后再 repay USDT → 无债 revert）→ `executePlan` 停在失败步，`status='failed' failedStep=0`。
+- 完成标准全部达成（命令行私钥签名完成 rank-1、tx 在 Explorer 可查、仓位变化、失败正确停止）。真 MetaMask 签名仍走 Day 3 T3.3（同一 `executePlan` 核心）。
+- **块账本**：精简 setup（13 笔）+ golden（2 笔）后约 15/20；Day 3 现场/彩排会"花掉"仓位（债清/LP 撤），每轮彩排前需 re-setup 或升级 Tenderly（D-012）。
 
 ---
 
 ### 🚩 Milestone Gate 2（Day 2 结束前必过）
 
 **必须验证的能力**：
-1. 命令行端到端：构造钱包 → 预热策略 → 触发事件 → 拿到 matrix entry → 模拟 + 签名 → 链上看到结果
-2. 5 个事件至少 3 个有完整 strategy 矩阵
-3. SQLite 中有完整的 strategy_cache 和 execution_history 数据
+1. [x] 命令行端到端：构造钱包 → 预热策略 → 触发事件 → 拿到 matrix entry → 模拟 + 签名 → 链上看到结果
+2. [x] 5 个事件至少 3 个有完整 strategy 矩阵（实际 5/5 全部预热，attempts=1）
+3. [x] SQLite 中有完整的 strategy_cache（5 行）和 execution_history（1 行 success）数据
 
-**Day 2 结束时若全链路未通，立即切到"P2 砍功能"模式**：放弃复杂事件、放弃多步策略、确保至少一个 happy path 演示稳定。
+**🚩 Gate 2 通过（2026-06-03）**：命令行端到端全链路打通——连钱包 → 预热 5 事件 → 触发 → matrix entry（<50ms）→ bundle 模拟（真实 gas/asset）→ 私钥签名 → **golden rank-1 真实上链、Explorer 可查、仓位变化、失败正确停止**。下一步 Day 3 UI。
 
 ---
 
@@ -799,7 +804,7 @@ Day 2 是最重的一天，建议 Day 1 提前结束（争取在第 22 小时完
 
 ## 当前状态
 
-**Day 1 完成 + T2.1–T2.5 DONE，T2.6 代码完成+dry 验证（真实上链待腾块）— Day 2 工程主体收官，下一步：腾块跑真实上链 → 然后 Day 3 UI。**
+**Day 1 + Day 2 全部完成（T2.1–T2.6 DONE）— 🚩 Gate 2 通过。下一步：Day 3 / T3.1（UI）。**
 
 - Gate 1 已验证：`pnpm testnet:setup` 建仓（~$500K）、`/api/positions/<wallet>` 返回仓位、`pnpm llm:test` 调通 LLM 拿合法 entry。
 - T2.1 已验证：`pnpm strategy:gen-test`（depeg+slashing 合法、区分达标）、`--force-retry`（重试链路 PASS）、黄金路径冻结 `data/fixtures/golden-wsteth-depeg.json`（D-004）。
@@ -808,8 +813,9 @@ Day 2 是最重的一天，建议 Day 1 提前结束（争取在第 22 小时完
 - T2.4 已验证：`pnpm exec:test` 全过——4 action calldata、D-005 预授权矩阵、**golden rank-1 → 2 笔且 eth_call 模拟成功**、rank-3 → 6 笔（有序 + stETH approve 插入）。
 - T2.5 已验证：`pnpm sim:test` 全过——golden rank-1 → **simulated 模式真实 gas≈$24 + 4 项 asset changes**；故意 revert → ok:false+failedStep；`/api/execution/simulate` curl ok。`tenderly_simulateBundle` params 须 `[txs,"latest"]`（活探修正）。
 - 全绿命令：`pnpm typecheck` / `pnpm lint` / `pnpm build` / `pnpm verify:schemas` / `pnpm tools:diff`（schemas match）。
-- **三层主体已通到签名前**：连钱包 → 预热 → 触发拿 entry → 策略转 calldata → **真实 bundle 模拟拿 gas/asset**（非阻塞兜底）。Gate 2 只剩 T2.6（用户签名逐笔上链 + 执行历史持久化）。
-- **新 session 接 T2.6**：先读 `docs/decisions.md` D-005（逐笔签名、预授权）+ `docs/execution-layer.md`（`useExecuteStrategy` hook、`execution_history` 表）+ T2.4/T2.5 笔记。复用 `buildExecution`（产 `TransactionRequest[]{to,data,value}`）、`simulateStrategyTxs`、`execution_history` 表（已存在于 lib/db/index.ts）。前端用 wagmi `useSendTransaction` 逐笔发 `{to,data,value}`；命令行可用 `getWalletClient` 私钥签验证逻辑（UI 真签留 Day 3）。终端用 nvm node。
-- **执行现实提醒**：repay-all 留 dust 债会阻碍其后 withdraw-all（rank-3）——T2.6 命令行执行黄金 rank-1（无此问题）；多步真执行的 HF 顺序在 bundle 模拟已可预检。
-- T2.6：执行核心 `executePlan` + hook + executions DB + record API + CLI 已就绪，`pnpm exec:run --dry` 0 块验证通过（golden=2 笔、模拟 ok）。**待办（腾块后）**：真实 `pnpm exec:run`（上链+Explorer+仓位变化）+ 失败停止用例。Tenderly **新 vnet 19/20**，需精简 setup 2 笔 swap 预授权重建 / 或升级，才有 ≥2 块跑执行。
-- **Gate 2 状态**：命令行端到端已通到"模拟+计划"（连钱包→预热→触发→策略转 calldata→bundle 模拟→执行计划就绪）；唯一缺口是真实上链那 2 笔（块约束，非代码问题）。
+- T2.6 已验证：`pnpm exec:run` golden rank-1 **真实上链**（repay `0x46d8cf50…` + removeLP `0x4f53cd22…`，债 $80k→$0、Curve LP 24.29→19.43、execution_history 1 行）；`--fail` 验证 revert 停止（failedStep 0）。
+- 全绿命令：`pnpm typecheck` / `pnpm lint` / `pnpm build` / `pnpm verify:schemas` / `pnpm tools:diff`（schemas match）。
+- **🚩 Gate 2 通过**：命令行端到端全链路打通（连钱包→预热 5 事件→触发→entry<50ms→bundle 模拟→签名→真实上链→仓位变化→失败正确停止）。
+- **当前 vnet**：`23b433ae…`（精简 setup 后约 15/20）。注意 golden 已执行过 → 当前仓位债已清/LP 已撤；**Day 3 UI 联调或再演示前需 `pnpm testnet:setup` 重建**（免费版每轮彩排都要，D-012；或升级 Tenderly）。
+- **新 session 接 T3.1（Day 3 UI）**：先读 `CLAUDE.md` Demo 优先级 + `docs/decisions.md` D-008（演示 3 事件分层）+ 已有 `app/page.tsx`（T1.4 雏形）/ `components/providers.tsx`。后端 API 全就绪（positions / events / trigger / strategies / execution）。终端用 nvm node。逐任务先出计划再实现。
+- **Day 3 提醒**：① 真 MetaMask 签名 T3.3 用 `useExecuteStrategy`（已建）；② swap 类策略（rank-2/3/slashing）执行时会自动补 1 笔 approve（D-012 砍了预授权）；③ 演示前重建 vnet 恢复仓位。

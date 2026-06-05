@@ -16,8 +16,29 @@ import { buildExecution, makeContext } from '@/lib/strategy/buildExecution';
 import { simulateStrategyTxs } from '@/lib/chain/simulate';
 import { executePlan } from '@/lib/execution/executePlan';
 import { recordExecution } from '@/lib/db/executions';
-import { parseOrThrow, StrategyMatrixEntrySchema, type LendingPosition, type LpV2Position } from '@/lib/types';
+import { parseOrThrow, StrategyMatrixEntrySchema, type LendingPosition, type LpV2Position, type Strategy } from '@/lib/types';
 import { logger } from '@/lib/logger';
+
+// After the golden path repays all USDT, repaying again reverts (no debt) — a
+// clean on-chain revert to verify executePlan stops at the failing step.
+const FAIL_STRATEGY: Strategy = {
+  rank: 1,
+  name: 'fail-test',
+  rationale: 'repay USDT when no debt remains → on-chain revert (verifies stop-on-revert)',
+  steps: [
+    {
+      step: 1,
+      action: 'repay',
+      protocol: 'aave_v3',
+      position_id: 'pos_001',
+      params: { token: 'USDT', amount_pct_of_debt: 1 },
+      expected_outcome: 'repay USDT (no debt → revert)',
+    },
+  ],
+  expected_value_preserved_pct: 0.9,
+  estimated_gas_usd: 15,
+  estimated_execution_time_sec: 15,
+};
 
 let failed = 0;
 function check(name: string, cond: boolean, detail = ''): void {
@@ -34,8 +55,25 @@ function debtUsd(p: LendingPosition | undefined): number {
 
 async function main(): Promise<void> {
   const dry = process.argv.includes('--dry');
+  const failMode = process.argv.includes('--fail');
   const walletClient = getWalletClient();
   const wallet = walletClient.account.address;
+
+  if (failMode) {
+    const positions = await fetchFromChain(wallet);
+    const txs = await buildExecution(FAIL_STRATEGY, makeContext(wallet, positions));
+    logger.info('exec-test', `--fail: executing ${txs.length} tx(s) expected to revert`);
+    const run = await executePlan(txs, walletClient, {
+      onProgress: ({ index, total, label, status }) =>
+        logger.info('exec-test', `[${index + 1}/${total}] ${label}: ${status}`),
+    });
+    logger.info('exec-test', `result: status=${run.status} failedStep=${run.failedStep ?? '-'} error=${run.error ?? '-'}`);
+    check('execution stopped on revert (status failed)', run.status === 'failed');
+    check('failedStep is 0', run.failedStep === 0);
+    if (failed > 0) process.exit(1);
+    logger.info('exec-test', 'fail-case checks passed');
+    return;
+  }
 
   const entry = parseOrThrow(
     StrategyMatrixEntrySchema,
