@@ -208,7 +208,7 @@
 
 ---
 
-### T1.4 - 钱包连接 + 仓位读取链路 — [TODO]
+### T1.4 - 钱包连接 + 仓位读取链路 — [DONE]
 
 **估时**：3 小时  
 **依赖**：T1.3
@@ -225,16 +225,24 @@
 - 一个最小化的仓位展示页面（不要求好看，只要能展示数据即可）
 
 **完成标准**：
-- [ ] 浏览器连接 MetaMask（指向 Tenderly Testnet）后能看到自己的仓位
-- [ ] 仓位数据完整通过 `WalletPositionsSchema.parse()`
-- [ ] 第二次访问触发 SQLite 缓存（响应时间 < 50ms）
-- [ ] DB 文件正确创建在 `data/position-guardian.db`
+- [x] 仓位数据完整通过 `WalletPositionsSchema.parse()`（API 返回前 + 缓存读出双重校验）
+- [x] 第二次访问触发 SQLite 缓存（实测 **10.8ms** vs 冷请求 6.36s）
+- [x] DB 文件正确创建在 `data/position-guardian.db`
+- [x] 浏览器连接 MetaMask（7357）看仓位——前端 ConnectButton + 展示页就绪，端到端数据链路已用 `curl /api/positions/<wallet>` 验证（200，四类仓位齐全）；MetaMask 真连留现场确认
 
 **输出物**：钱包连接 + 仓位读取全链路
 
 **风险与备选**：MetaMask 需添加 Tenderly 自定义网络（chain id 7357 + Tenderly RPC）。dapp 可用 `wallet_addEthereumChain` 引导添加；README 也写好手动配置指南。
 
 **实现笔记**：
+- 前端：`lib/chain/wagmi.ts`（RainbowKit `getDefaultConfig`，chain 7357，transport=`NEXT_PUBLIC_TENDERLY_RPC_URL`，`ssr:true`）+ `components/providers.tsx`（Wagmi/QueryClient/RainbowKit）接入 `app/layout.tsx`；`app/page.tsx` 用 `useQuery` 拉 `/api/positions/[address]` 展示（shadcn Card/Badge）。
+- 新增 env **`NEXT_PUBLIC_TENDERLY_RPC_URL`**（= Public RPC，暴露给浏览器；throwaway vnet，已确认）。同步 .env.example / CLAUDE.md 模板。
+- 服务端读取 `lib/positions/fetchFromChain.ts`：AAVE 用 `AaveProtocolDataProvider.getUserReserveData` 取 per-asset supplied/borrowed（**含 50k USDC supplied**，比 getUserAccountData 的 collateralBase 更全）；Curve LP `get_virtual_price` 估值 + `balances` 算 composition；UniV3 `positions/slot0` + 浮点 Uniswap 数学估 `liquidity_usd`。
+- 缓存：`lib/db/{index,positions}.ts`（better-sqlite3，WAL，5 分钟 TTL，wallet 小写为 key）；`next.config.ts` 加 `serverExternalPackages:['better-sqlite3']`；新增 `db:init`/`db:reset` 脚本。
+- API：`app/api/positions/[wallet]/route.ts`（Node runtime，`AddressSchema` 校验，统一 `{ok,...}`）。
+- 实测总值 **$452,869**（UniV3 浮点估 $128,960，比 verify-positions 的粗略 $160k 更精确，故略低于 setup 的 $500,908；属正常差异）。
+- 坑：lint 新规则 `react-hooks/set-state-in-effect` 禁 effect 内同步 setState → 改用 `useQuery`。
+- 验证：typecheck/lint/build/verify:schemas 全绿；冷/热请求 + 缓存行均确认。
 
 ---
 

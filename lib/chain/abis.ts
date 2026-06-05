@@ -11,6 +11,7 @@ export const CONTRACTS = {
   UNIV3_POSITION_MANAGER: '0xC36442b4a4522E871399CD717aBDD847Ab11FE88',
   UNIV3_SWAP_ROUTER_02: '0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45',
   LIDO_STETH: '0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84',
+  AAVE_DATA_PROVIDER: '0x41393e5e337606dc3821075Af65AeE84D7688CBD', // AaveProtocolDataProvider V3
 } as const;
 
 export const AAVE_POOL_ABI = [
@@ -202,5 +203,59 @@ export const UNIV3_NPM_ABI = [
     stateMutability: 'view',
     inputs: [{ name: 'owner', type: 'address' }],
     outputs: [{ name: '', type: 'uint256' }],
+  },
+  {
+    type: 'function',
+    name: 'tokenOfOwnerByIndex',
+    stateMutability: 'view',
+    inputs: [
+      { name: 'owner', type: 'address' },
+      { name: 'index', type: 'uint256' },
+    ],
+    outputs: [{ name: '', type: 'uint256' }],
+  },
+  {
+    type: 'function',
+    name: 'positions',
+    stateMutability: 'view',
+    inputs: [{ name: 'tokenId', type: 'uint256' }],
+    outputs: [
+      { name: 'nonce', type: 'uint96' },
+      { name: 'operator', type: 'address' },
+      { name: 'token0', type: 'address' },
+      { name: 'token1', type: 'address' },
+      { name: 'fee', type: 'uint24' },
+      { name: 'tickLower', type: 'int24' },
+      { name: 'tickUpper', type: 'int24' },
+      { name: 'liquidity', type: 'uint128' },
+      { name: 'feeGrowthInside0LastX128', type: 'uint256' },
+      { name: 'feeGrowthInside1LastX128', type: 'uint256' },
+      { name: 'tokensOwed0', type: 'uint128' },
+      { name: 'tokensOwed1', type: 'uint128' },
+    ],
+  },
+] as const;
+
+// AaveProtocolDataProvider V3 — per-asset user balances (supplied / borrowed).
+export const AAVE_DATA_PROVIDER_ABI = [
+  {
+    type: 'function',
+    name: 'getUserReserveData',
+    stateMutability: 'view',
+    inputs: [
+      { name: 'asset', type: 'address' },
+      { name: 'user', type: 'address' },
+    ],
+    outputs: [
+      { name: 'currentATokenBalance', type: 'uint256' },
+      { name: 'currentStableDebt', type: 'uint256' },
+      { name: 'currentVariableDebt', type: 'uint256' },
+      { name: 'principalStableDebt', type: 'uint256' },
+      { name: 'scaledVariableDebt', type: 'uint256' },
+      { name: 'stableBorrowRate', type: 'uint256' },
+      { name: 'liquidityRate', type: 'uint256' },
+      { name: 'stableRateLastUpdated', type: 'uint40' },
+      { name: 'usageAsCollateralEnabled', type: 'bool' },
+    ],
   },
 ] as const;

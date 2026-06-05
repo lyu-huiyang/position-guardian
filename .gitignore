@@ -32,6 +32,9 @@ pnpm-debug.log*
 .env*
 !.env.example
 
+# local data (sqlite db + WAL, generated at runtime)
+/data/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

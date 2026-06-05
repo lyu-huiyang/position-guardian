@@ -344,6 +344,7 @@ ANTHROPIC_MODEL=claude-opus-4-5                          # 或网关支持的模
 TENDERLY_RPC_URL=https://virtual.mainnet.xx.rpc.tenderly.co/xxx          # Public RPC（前端/viem）
 TENDERLY_ADMIN_RPC_URL=https://virtual.mainnet.xx.rpc.tenderly.co/xxx    # Admin RPC（State Override / simulateBundle）
 TENDERLY_EXPLORER_URL=https://dashboard.tenderly.co/explorer/vnet/xxx    # 演示给评委看交易
+NEXT_PUBLIC_TENDERLY_RPC_URL=...                                        # = Public RPC，暴露给浏览器（wagmi/RainbowKit）
 # 以下三项可选，仅 REST API fallback 用（核心流程走 Admin RPC，不需要）
 TENDERLY_ACCOUNT_SLUG=xxx
 TENDERLY_PROJECT_SLUG=xxx

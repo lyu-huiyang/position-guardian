@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit",
     "verify:schemas": "tsx scripts/verify-schemas.ts",
     "testnet:setup": "tsx --env-file=.env.local scripts/setup-testnet.ts",
-    "testnet:verify": "tsx --env-file=.env.local scripts/verify-positions.ts"
+    "testnet:verify": "tsx --env-file=.env.local scripts/verify-positions.ts",
+    "db:init": "tsx --env-file=.env.local scripts/db-init.ts",
+    "db:reset": "rm -f data/position-guardian.db data/position-guardian.db-wal data/position-guardian.db-shm && pnpm db:init"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.100.1",
