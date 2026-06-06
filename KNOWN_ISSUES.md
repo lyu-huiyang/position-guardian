@@ -41,4 +41,8 @@
 
 ## 演练中新发现（T3.6 期间追加）
 
-_（暂无）_
+### vnet 块耗尽的失败信号（2026-06-03 演练第 1 次观察）
+- **复现**：彩排选了 rank-2（中性，3 笔）真签；setup 13 笔 + 前几次操作后 vnet 到 **20/20**，第 3 笔 `withdraw` 报 **`第 N 步失败：An internal error was received.`**（JSON-RPC -32603）。
+- **本质**：非代码 bug，是 Tenderly 免费 vnet 块配额满后拒收新交易。UI 正确停在失败步、其余不发送（错误处理达标）。
+- **辨认**：凡执行中途出现 `An internal error was received` / -32603，且 Tenderly dashboard 显示 Block Height = 20/20 → 块耗尽，**重建 vnet**（runbook §0），非追查代码。
+- **预防**：彩排真签只走 rank-1（1 笔/1 块）；rank-2/3 仅看预演 Dialog（0 块）。**结论：不能把多笔打包进一个块**——EOA+MetaMask 每笔必各自出块（Tenderly auto-mine），真正原子打包需账户抽象（ERC-4337/EIP-7702），D-005 已否决 EIP-5792，72h 末期不引入。
