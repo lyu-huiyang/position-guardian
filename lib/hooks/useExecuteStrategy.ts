@@ -30,12 +30,14 @@ export function useExecuteStrategy() {
   const [steps, setSteps] = useState<ExecStepState[]>([]);
   const [current, setCurrent] = useState(-1);
   const [status, setStatus] = useState<'idle' | 'running' | 'success' | 'failed'>('idle');
+  const [error, setError] = useState<string | undefined>(undefined);
 
   const execute = useCallback(
     async (txs: TransactionRequest[]): Promise<ExecuteResult> => {
       if (!publicClient) throw new Error('wallet not connected (no public client)');
       setSteps(txs.map((t) => ({ label: t.label, status: 'pending' as const })));
       setStatus('running');
+      setError(undefined);
       const txHashes: Hex[] = [];
 
       for (let i = 0; i < txs.length; i++) {
@@ -51,12 +53,16 @@ export function useExecuteStrategy() {
           txHashes.push(hash);
           if (receipt.status === 'reverted') {
             setSteps((prev) => prev.map((s, idx) => (idx === i ? { ...s, status: 'failed', hash } : s)));
+            setError(`第 ${i + 1} 步链上回滚（${txs[i].label}）`);
             setStatus('failed');
             return { status: 'failed', txHashes, failedStep: i };
           }
           setSteps((prev) => prev.map((s, idx) => (idx === i ? { ...s, status: 'confirmed', hash } : s)));
-        } catch {
+        } catch (err) {
+          const msg =
+            (err as { shortMessage?: string }).shortMessage ?? (err as Error).message ?? String(err);
           setSteps((prev) => prev.map((s, idx) => (idx === i ? { ...s, status: 'failed' } : s)));
+          setError(`第 ${i + 1} 步失败：${msg}`);
           setStatus('failed');
           return { status: 'failed', txHashes, failedStep: i };
         }
@@ -72,7 +78,8 @@ export function useExecuteStrategy() {
     setSteps([]);
     setCurrent(-1);
     setStatus('idle');
+    setError(undefined);
   }, []);
 
-  return { execute, reset, steps, current, status, running: status === 'running' };
+  return { execute, reset, steps, current, status, error, running: status === 'running' };
 }

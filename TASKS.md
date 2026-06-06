@@ -653,7 +653,10 @@
 - Hooks：`useSimulateStrategy`（useMutation POST simulate，**client 侧 zod 校验 SimulationResult**，不 import server-only simulate.ts 避免 Tenderly admin client 进 bundle）、`useRecordExecution`（best-effort 写历史）；`useExecuteStrategy` 加 `reset()`。
 - `ExecuteDialog`（核心）：打开→真实 simulate→**预演态**（来源 badge/资产变化 in-out/gas 估算标注/步骤；`data.ok===false` 禁签并红字）→ 确认→`useExecuteStrategy.execute(txs)` 逐笔签→**进度态**（状态点+hash↗）→ 完成→`record.mutate`。StrategyCard props 增 `wallet`/`eventId`，MatrixView/page 透传。
 - **验证（0 块）**：simulate curl 返回 txs.data；临时页真实点击"执行此方案"→预演 Dialog 截图（Tenderly 真实模拟、USDT 付出/WETH 收到、gas≈$25、2 步、确认签名）；进度/完成态 mock 截图。typecheck/lint/build/verify:schemas 全绿。
-- **真实"点击→MetaMask 签名→上链→Explorer"留 T3.6 现场**（wagmi 无法无头测；executePlan 核心已由 T2.6 命令行真实上链证明，ExecuteDialog 用同形 txs）。预演 Dialog（simulate）**无需钱包**即可展示，仅"确认签名"需 MetaMask。当前 vnet 仓位保新鲜。
+- **真实"点击→MetaMask 签名→上链→Explorer"已现场验证通过（2026-06-03）**：浏览器连 MetaMask（chain 7357 测试钱包），触发 depeg → 预演 Dialog（Tenderly 真实模拟）→ 确认签名 → repay 40000 USDT **真实上链**（tx `0x119f9652…`）→ 进度态 hash↗ + "执行完成" → 刷新后仓位变化确认（借款 80k→40k、HF 1.66→3.33、净值 +40k）。
+- **现场踩坑**：① providers 让 RainbowKit 主题跟 `useTheme()` → SSR hydration mismatch + 页面浅色 → 改**固定 `darkTheme()`**（dark-lock）修复；② MetaMask 网络的 RPC URL 仍指向**旧 vnet**（chainId 都 7357，没随重建更新）→ `getLatestBlock` HTTP 400、交易发不出 → 更新 MetaMask RPC 为当前 vnet 解决（未耗块）。
+- **打磨**：`useExecuteStrategy` 暴露 `error`、`ExecuteDialog` 失败态显示原因；执行成功后 `invalidateQueries(['positions'])` 自动刷新仓位（免手动 F5）。
+- **块预算实证**：精简 setup ≈18/20，一次执行（1-2 笔）后接近满 → **每次现场演示/彩排前重建 vnet**（D-012）。
 
 ---
 

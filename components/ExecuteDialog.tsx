@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { Address, Hex } from 'viem';
 import {
   Dialog,
@@ -42,6 +43,7 @@ export function ExecuteDialog({
   const sim = useSimulateStrategy();
   const exec = useExecuteStrategy();
   const record = useRecordExecution();
+  const queryClient = useQueryClient();
   const meta = RANK_META[strategy.rank] ?? RANK_META[1];
 
   const handleOpenChange = (next: boolean) => {
@@ -71,6 +73,10 @@ export function ExecuteDialog({
       tx_hashes: result.txHashes,
       status: result.status,
     });
+    if (result.status === 'success') {
+      // On-chain balances changed → refresh the positions dashboard.
+      queryClient.invalidateQueries({ queryKey: ['positions'] });
+    }
   };
 
   const finished = exec.status === 'success' || exec.status === 'failed';
@@ -181,7 +187,10 @@ export function ExecuteDialog({
             ))}
             {exec.status === 'success' && <p className="pt-1 text-xs text-emerald-400">执行完成，全部交易已上链。</p>}
             {exec.status === 'failed' && (
-              <p className="pt-1 text-xs text-red-400">执行失败，已停在失败步骤；其余交易未发送。</p>
+              <div className="pt-1 text-xs text-red-400">
+                <p>执行失败，已停在失败步骤；其余交易未发送。</p>
+                {exec.error && <p className="mt-1 break-all text-red-400/80">{exec.error}</p>}
+              </div>
             )}
           </div>
         )}
