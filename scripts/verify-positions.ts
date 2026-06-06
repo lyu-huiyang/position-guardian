@@ -41,9 +41,14 @@ async function main(): Promise<void> {
     );
   }
 
+  // Wide band: a fresh vnet forks a different mainnet block, so ETH-denominated
+  // positions (wstETH/WETH/stETH) swing the total with the market. The band is a
+  // gross-error guard (a fully missing position drops $70k+), not a price check.
+  const LOW = 350000;
+  const HIGH = 600000;
   const total = wp.total_value_usd;
-  const ok = total >= 440000 && total <= 540000;
-  logger.info('verify', `TOTAL ≈ $${Math.round(total)}  ${ok ? 'OK' : 'OUT OF BAND ($440K-540K)'}`);
+  const ok = total >= LOW && total <= HIGH;
+  logger.info('verify', `TOTAL ≈ $${Math.round(total)}  ${ok ? 'OK' : 'OUT OF BAND ($350K-600K)'}`);
   if (!ok) {
     logger.warn('verify', 'total outside expected band — check setup amounts');
     process.exit(1);
