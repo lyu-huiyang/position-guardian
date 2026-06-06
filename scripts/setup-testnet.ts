@@ -21,9 +21,8 @@ import {
   UNIV3_POOL_ABI,
   UNIV3_NPM_ABI,
 } from '@/lib/chain/abis';
+import { TOKEN_DECIMALS as DEC } from '@/lib/chain/tokens';
 import { logger } from '@/lib/logger';
-
-const DEC = { WETH: 18, wstETH: 18, stETH: 18, USDC: 6, USDT: 6 } as const;
 
 const wallet = getWalletClient();
 const me: Address = wallet.account.address;

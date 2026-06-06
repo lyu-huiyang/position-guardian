@@ -14,7 +14,7 @@ import {
   UNIV3_NPM_ABI,
 } from '@/lib/chain/abis';
 import { PRICE_USD } from '@/lib/chain/prices';
-import { symbolForAddress } from '@/lib/chain/tokens';
+import { symbolForAddress, TOKEN_DECIMALS as DECIMALS } from '@/lib/chain/tokens';
 import { logger } from '@/lib/logger';
 import {
   parseOrThrow,
@@ -28,14 +28,6 @@ import {
 } from '@/lib/types';
 
 const CHAIN_ID = 7357 as const;
-const DECIMALS: Record<TokenSymbol, number> = {
-  WETH: 18,
-  wstETH: 18,
-  stETH: 18,
-  USDC: 6,
-  USDT: 6,
-  DAI: 18,
-};
 const IDLE_TOKENS: TokenSymbol[] = ['wstETH', 'stETH', 'WETH', 'USDC', 'USDT'];
 const DUST = 0.0001;
 

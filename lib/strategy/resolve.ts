@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { publicClient } from '@/lib/chain/clients';
 import { CONTRACTS, CURVE_POOL_ABI, UNIV3_NPM_ABI } from '@/lib/chain/abis';
 import { PRICE_USD } from '@/lib/chain/prices';
+import { TOKEN_DECIMALS as DEC } from '@/lib/chain/tokens';
 import {
   parseOrThrow,
   TokenSymbolSchema,
@@ -19,15 +20,6 @@ import {
   type LpV3Position,
 } from '@/lib/types';
 import type { ExecutionContext, ResolvedStep } from '@/lib/chain/actions/types';
-
-const DEC: Record<TokenSymbol, number> = {
-  WETH: 18,
-  wstETH: 18,
-  stETH: 18,
-  USDC: 6,
-  USDT: 6,
-  DAI: 18,
-};
 
 // pct ≥ this means "all" → use maxUint256 in calldata (avoids dust remainders).
 const ALL_THRESHOLD = 0.999;
