@@ -120,3 +120,15 @@
 - 理由: 在免费层腾出执行黄金路径所需的块；保留 D-005 的核心（黄金路径现场只签动作、无 approve 弹窗）。
 - 替代方案: 升级 Tenderly 拿无限块（最稳，但要花钱，用户暂选免费）；保留全部预授权（黄金路径无块可执行）——均未采用。
 - 影响: `scripts/setup-testnet.ts` 第 5 步；每次重建 vnet 用精简版 setup；Day 3 彩排仍需按需重建 vnet（或后续升级）。
+
+## D-013 — 黄金路径 rank-1 实际形态 = idle-USDT 直接还款（amends D-001 / D-004 的 step 描述）
+- 日期: 2026-06-03
+- 状态: Accepted（**amends** D-001、D-004 对黄金路径 step 形态的描述；两者原条目按"只增不改"保留不动，以本条为准）
+- Context: 在 D-004"真生成→冻结"下，T2.1 让 Claude 真实生成 `evt_wsteth_depeg` 策略矩阵并冻结 rank-1 为黄金样本（`data/fixtures/golden-wsteth-depeg.json`）。该冻结 entry 与 D-001/D-004 当初设想的 step 形态不同，需以决策记录对齐，避免文档漂移误导。
+- 选择: 黄金路径 rank-1 的权威形态 = **step1 `repay` USDT（`amount_pct_of_debt:1`，用钱包闲置 ~80k USDT 直接还清 AAVE 债务）+ step2 `remove_liquidity` Curve 20%，无 swap**。D-001 的"撤 Curve LP → swap WETH→USDT → repay"与 D-004 的"rank-1 swap 目标定为 USDT"描述的是早期设想，不再是黄金路径实际形态。
+- 理由: 钱包本就持有 80k 闲置 USDT（=借款额），直接还款比"撤 LP→swap→还款"少一笔 swap、省 gas、契合 D-012 省-block；LLM 自主选此路径正体现 D-004"真生成"价值。已 `exec:run` 真实上链验证（debt $80k→$0、Curve LP↓、无 dust，见 D-012 / 评审 C1）。
+- 替代方案: 让 fixture 回退到含 swap 的版本（更差、多耗 block、违背"冻结真生成结果"）——未采用。
+- 影响:
+  - `data/fixtures/golden-wsteth-depeg.json` rank-1（权威黄金样本）。
+  - **pitch 修正**：黄金路径 rank-1 实际触及 **AAVE + Curve 两协议**（非 D-001 设想的三协议）；多协议"广度"由 rank-2/3（含 Uniswap swap）与 Uniswap V3 仓位（pos_003）共同承载，演示叙事应据此调整。
+  - fixture 中 swap 步的 `protocol` 标注已由 `curve` 更正为 `uniswap_v3`（评审 M3；执行层按 `action` 而非 `protocol` 分派，仅语义清理）。

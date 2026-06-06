@@ -837,4 +837,10 @@ Day 2 是最重的一天，建议 Day 1 提前结束（争取在第 22 小时完
   - **R1**：`generateMatrix` 传**带 event_id 校验的 refined schema** 给重试循环——不匹配会回喂错误重试，最终仍不匹配则返回 `null`（不再静默改写 event_id 掩盖 depeg/slashing 判断错误）。0 块实测：refine 拒错事件、纳对事件。
   - **C4**：`buildExecution` 给 swap 产出的 running-balance 记账打 0.97 折（haircut），使下游「100% of balance」swap **欠拉而非过拉 revert**（多步 swap→swap 链才触发，当前 fixture 不涉及；终端 swap 不受影响）。
   - 回归：sim:test / exec:run --dry / typecheck / lint / build / verify:schemas 全绿，golden 路径无变化。
-- **review 仍未做（低优先）**：8 路由 `{ok,data}` envelope helper（低 ROI，working code 不动）。
+- **第二轮 review 已处理（2026-06-03，H1/M1/M3/M4）**：
+  - **H1**：`scripts/test-build-execution.ts` 的 D-005 预授权断言 stale（D-012 后 SwapRouter 不再预授权）→ 改 `wstETH→SwapRouter === 0n`、rank-3 断言改为"插入 2 个 approve(wstETH+stETH)"。`pnpm exec:test` 全绿（rank-3 → 7 txs）。
+  - **M1**：黄金 fixture rank-1 实为 idle-USDT 直接还款（无 swap），偏离 D-001/D-004 文字 → **追加 D-013**（amends，不改原条目）记录权威形态；pitch 修正：rank-1 实触 AAVE+Curve 两协议，三协议广度由 rank-2/3 + UniV3 承载。
+  - **M3**：fixture 三处 swap 步 `protocol` `curve`→`uniswap_v3`（执行按 action 分派，纯语义清理）。
+  - **M4**：`TOKEN_DECIMALS` 统一到 `lib/chain/tokens.ts`，`fetchFromChain`/`resolve`/`setup` 改 import（消除 3 处重复 + setup 缺 DAI）。
+  - **M2 记为已知限制**：rank-2/3 的 `wstETH→USDC` / `stETH→USDC` 是 Uniswap **直连** swap，真实 fork 上对应池流动性极差/不存在，大概率 revert；非黄金路径，T2.5 模拟层 `ok:false` 拦截、D-008 不承诺 10/10。demo 只现场执行 rank-1；rank-2/3 用于 rationale 对比与拓扑高亮。（review 原诊断"step5 amountIn=0"不准：实有 idle 1 stETH；真因是直连池缺失。）
+- **review 仍未做（低优先）**：8 路由 `{ok,data}` envelope helper（低 ROI，working code 不动）；M2 直连 swap 可执行性（接受为已知限制，如需可重新预热生成多跳/换 prefer_token，属高风险）。
