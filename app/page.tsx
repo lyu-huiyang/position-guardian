@@ -72,11 +72,15 @@ export default function Page() {
                 onReset={() => setActive(null)}
               />
             )}
+            {data && (
+              <AssetTopology
+                positions={data}
+                affectedTokens={active?.event.affected_tokens}
+                eventName={active?.event.name}
+              />
+            )}
             <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-              <section className="space-y-6">
-                {data && (
-                  <AssetTopology positions={data} affectedTokens={active?.event.affected_tokens} />
-                )}
+              <section className="min-w-0 space-y-6">
                 {active && address && (
                   <StrategyMatrixView
                     entry={active.entry}

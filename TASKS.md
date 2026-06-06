@@ -758,7 +758,12 @@
   - `docs/demo-runbook.md`：演示前必做清单（§0）+ 黄金路径形态（§1）+ 3 分钟逐步脚本（§2）+ 故障检查清单（§3）+ 10 次演练记录表（§4）。
   - `KNOWN_ISSUES.md`：M2（rank-2/3 直连 swap）/ C4 / envelope helper 归档为「接受不修，不在黄金路径」；运维注意（块配额、MetaMask RPC、gas 估算）。
   - **错误处理审查（无需改代码）**：仓位 fetch 失败→红 Alert；事件触发失败→红字（未预热有专门提示）；预演失败→红框；模拟 revert→禁用签名；拒签/链上 revert→停在失败步+中文错误；执行成功→自动刷新仓位。完成标准「断网不崩溃有友好提示」现状已满足。
-- **阶段 2 — 正式 10 次演练（待用户主导浏览器，进行中）**：按 runbook §2 跑，记录入 §4 表；发现 bug 则修+commit，不修的入 KNOWN_ISSUES。
+- **阶段 2 — 正式 10 次演练（用户主导浏览器，进行中）**：按 runbook §2 跑，记录入 §4 表；发现 bug 则修+commit，不修的入 KNOWN_ISSUES。
+  - **环境最终态**：vnet `e73eb228`（新 Tenderly 账号，50 块/vnet），原版 setup（13 笔）、$444,702、debt 80k；5 事件 prewarm，depeg rank-1 = 单步 repay 40%（干净）。曾试 storage-override 省块但烧爆账户 RU，已回退（见 KNOWN_ISSUES「Tenderly 两个配额」）。
+  - **演练中 UI 打磨（已修）**：
+    - **DAI 显示缺口**：swap-to-DAI 策略产出在看板消失 → `IDLE_TOKENS` 补 `DAI`（6 个 TokenSymbol 全覆盖）。commit `4c0d4ac`。
+    - **AI 推理面板撑宽页面**：左栏 grid item 加 `min-w-0`，长 JSON 在面板内水平滚动、不再挤出右侧事件面板。
+    - **拓扑图升级为演示视觉中心**：移到顶部全宽 hero（h-460）、节点做大；受影响节点脉冲发光（`alert-pulse` keyframe）；`useReactFlow().fitView` 触发时平滑聚焦受影响区；动态「⚡ 事件」节点连受影响协议、重置移除。改 `AssetTopology.tsx`/`app/page.tsx`/`globals.css`，不碰契约/prompt/执行层。用户浏览器已确认。
 
 ---
 

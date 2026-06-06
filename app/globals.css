@@ -127,3 +127,12 @@
     @apply font-sans;
     }
 }
+
+/* Alert glow for risk-affected topology nodes (AssetTopology). */
+@keyframes alert-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.45); }
+  50% { box-shadow: 0 0 0 10px rgba(248, 113, 113, 0); }
+}
+.animate-alert-pulse {
+  animation: alert-pulse 1.6s ease-in-out infinite;
+}
