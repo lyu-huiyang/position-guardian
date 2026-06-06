@@ -1,5 +1,5 @@
 /** Friendly display names + styling maps for enum values used across the UI. */
-import type { Protocol, StrategyAction, Severity, RiskEventId } from '@/lib/types';
+import type { Protocol, StrategyAction, Severity } from '@/lib/types';
 
 const PROTOCOL_LABELS: Record<Protocol, string> = {
   aave_v3: 'AAVE V3',
@@ -36,16 +36,6 @@ export const SEVERITY_CLASS: Record<Severity, string> = {
   medium: 'text-amber-400 border-amber-400/40',
   high: 'text-orange-400 border-orange-400/40',
   critical: 'text-red-400 border-red-400/50',
-};
-
-/** Static severity hint shown on the event button BEFORE triggering. The real
- *  severity comes from the triggered StrategyMatrixEntry (wallet-specific). */
-export const EVENT_SEVERITY_HINT: Record<RiskEventId, Severity> = {
-  evt_wsteth_depeg: 'high',
-  evt_usdc_depeg: 'high',
-  evt_aave_utilization_spike: 'medium',
-  evt_lido_slashing: 'high',
-  evt_oracle_deviation: 'high',
 };
 
 /** Rank → label + accent classes for the 3 strategy cards. */
