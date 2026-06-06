@@ -843,7 +843,8 @@ Day 2 是最重的一天，建议 Day 1 提前结束（争取在第 22 小时完
 
 **Day 1 + Day 2 完成 + T3.1–T3.5 DONE — 🚩 Gate 2 通过。演示主线 UI 全通 + 真签验证 + 拓扑高亮 + AI 推理面板。下一步：Day 3 / T3.6（端到端演练）。**
 
-- **演示前必做（D-012 + T3.5 口径）**：重建满仓 vnet（Create another one，chain 7357）→ 更新 `.env.local` 4 个 Tenderly 变量 + MetaMask 网络 RPC → `pnpm testnet:setup` → `pnpm strategy:prewarm --force`（满仓重生成策略 + meta，brief 数值对齐）。当前 vnet `cac0569a` 已被 T3.3 验证花掉（debt 40k、剩 ~1 块）。
+- **演示前必做（D-012 + D-014）**：重建满仓 vnet（Create another one，chain 7357）→ 更新 `.env.local` 4 个 Tenderly 变量 + MetaMask 网络 RPC → `pnpm testnet:setup` → `pnpm strategy:prewarm --force` → **人工核对定稿 depeg rank-1 可执行**（D-014）。当前 vnet `cac0569a` 已被 T3.3 验证花掉（debt 40k、剩 ~1 块）。
+- **T3.1–T3.5 一致性 review 已处理（2026-06-03）**：纪律项全绿（无 emoji/any/console/ethers、组件不直接 fetch、深色固定、zod 校验）。修：**B1** demo 黄金路径走 DB（非 fixture）→ 追加 **D-014** 澄清"演示前定稿"，fixture 仅执行层单测；**A/H** 补 CLAUDE.md（env 加 `NEXT_PUBLIC_TENDERLY_EXPLORER_URL` + 状态段刷新到 T3.5）；**C** `GET /api/strategies/[wallet]/[event_id]` 改与 trigger 同形 `{entry,meta,generated_at}`；**F** 去掉事件按钮的静态 severity 预估（避免与 banner 真实 severity 矛盾，删 `EVENT_SEVERITY_HINT`）。
 
 - Gate 1 已验证：`pnpm testnet:setup` 建仓（~$500K）、`/api/positions/<wallet>` 返回仓位、`pnpm llm:test` 调通 LLM 拿合法 entry。
 - T2.1 已验证：`pnpm strategy:gen-test`（depeg+slashing 合法、区分达标）、`--force-retry`（重试链路 PASS）、黄金路径冻结 `data/fixtures/golden-wsteth-depeg.json`（D-004）。

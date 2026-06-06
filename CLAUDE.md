@@ -350,6 +350,7 @@ TENDERLY_RPC_URL=https://virtual.mainnet.xx.rpc.tenderly.co/xxx          # Publi
 TENDERLY_ADMIN_RPC_URL=https://virtual.mainnet.xx.rpc.tenderly.co/xxx    # Admin RPC（State Override / simulateBundle）
 TENDERLY_EXPLORER_URL=https://dashboard.tenderly.co/explorer/vnet/xxx    # 演示给评委看交易
 NEXT_PUBLIC_TENDERLY_RPC_URL=...                                        # = Public RPC，暴露给浏览器（wagmi/RainbowKit）
+NEXT_PUBLIC_TENDERLY_EXPLORER_URL=...                                   # = Explorer URL，暴露给浏览器（UI 链接已执行交易，T3.3）
 # 以下三项可选，仅 REST API fallback 用（核心流程走 Admin RPC，不需要）
 TENDERLY_ACCOUNT_SLUG=xxx
 TENDERLY_PROJECT_SLUG=xxx
@@ -457,13 +458,9 @@ pnpm strategy:prewarm       # 为测试钱包预生成所有事件的策略矩�
 
 ## 当前项目状态
 
-**Day 1 完成 — Milestone Gate 1 通过。下一步：Day 2 / T2.1。**
+**Day 1 + Day 2 完成（Gate 1/2 通过）+ Day 3 T3.1–T3.5 完成。下一步：T3.6（端到端演练）。**
 
-- **权威文档**：决策 `docs/decisions.md`（D-001…D-011）；整体设计 `docs/superpowers/specs/2026-06-02-position-guardian-design.md`；数据契约 `docs/data-contracts.md`；LLM prompt 与调用规格 `docs/prompts/strategy-planner.md`；事件库 `docs/risk-events.md`。冲突处以 decisions.md 为准。
-- 已完成：Day 0 准备（依赖、Tenderly vnet chain 7357、全部 env 验证）+ **T1.1–T1.5**（脚手架 / `lib/types` 数据契约 / `lib/chain`+测试钱包仓位 ~$500K / `lib/positions` 仓位读取链路+缓存+API / `lib/llm` Claude 客户端+派生 tool）。Gate 1 三项（建仓 / 看仓位 / 调通 LLM）均已验证。
-- **新 session 接 Day 2 的前置**：① 终端用 nvm node（AGENTS.md 记了 PATH 与 commit 规范）；② `.env.local` 已配齐（网关 `ANTHROPIC_BASE_URL` 为 host、**无 /v1**；命中网关的脚本先 `import scripts/load-local-env`）；③ `pnpm db:init`，必要时 `pnpm testnet:setup` 重建仓位；④ 按 `TASKS.md` Day 2（T2.1…T2.6）逐任务执行——每任务先输出实现计划、完成后更新状态+实现笔记+commit。
-
----
-
-**首次会话开场建议**（提示用户怎么用这份文档）：
-> 阅读 `CLAUDE.md`「当前项目状态」与 `TASKS.md` 的 Day 2 段（Day 1 已完成、Milestone Gate 1 已过），然后告诉我你打算如何执行 **T2.1**，等我确认后再开始。
+- **权威文档**：决策 `docs/decisions.md`（D-001…D-014）；整体设计 `docs/superpowers/specs/2026-06-02-position-guardian-design.md`；数据契约 `docs/data-contracts.md`；LLM prompt 与调用规格 `docs/prompts/strategy-planner.md`；事件库 `docs/risk-events.md`；**任务进度与实现笔记以 `TASKS.md` 为准**。冲突处以 decisions.md 为准。
+- 已完成：Day 0 准备 + **T1.1–T1.5**（脚手架 / 数据契约 / 测试钱包仓位 / 仓位读取 / LLM 客户端）+ **T2.1–T2.6**（离线策略生成+预热缓存 / 信号层事件触发 / 执行层 calldata+Tenderly 模拟+签名上链，golden rank-1 已真实上链验证）+ **T3.1–T3.5**（仓位看板 / 事件触发面板+三策略 / 一键执行（已浏览器真签验证）/ React Flow 资产拓扑高亮 / AI 推理面板）。
+- **黄金路径来源（重要，见 D-013/D-014）**：demo 触发读 `strategy_cache`（DB，`prewarm --force` 刷新），**非**冻结 fixture；`data/fixtures/golden-wsteth-depeg.json` 仅执行层单测用。演示前需重建满仓 vnet + `prewarm --force` + 人工核对定稿当场 depeg rank-1。
+- **新 session 接 T3.6 的前置**：① 终端用 nvm node（见 AGENTS.md）；② `.env.local` 已配齐（网关 host 无 /v1；Tenderly 4 个 URL + `NEXT_PUBLIC_TENDERLY_EXPLORER_URL`）；③ **`next dev`（Turbopack）在受限环境 spawn 失败 → 用 `pnpm build && pnpm start` 预览**（见 TASKS T3.1 笔记）；④ 免费 vnet 每个 ~20 块，setup 吃 ~18，一次执行即近满 → **每轮演示/彩排前重建 vnet**（D-012）；⑤ 按 `TASKS.md` Day 3 逐任务执行。

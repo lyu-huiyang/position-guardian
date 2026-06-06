@@ -132,3 +132,15 @@
   - `data/fixtures/golden-wsteth-depeg.json` rank-1（权威黄金样本）。
   - **pitch 修正**：黄金路径 rank-1 实际触及 **AAVE + Curve 两协议**（非 D-001 设想的三协议）；多协议"广度"由 rank-2/3（含 Uniswap swap）与 Uniswap V3 仓位（pos_003）共同承载，演示叙事应据此调整。
   - fixture 中 swap 步的 `protocol` 标注已由 `curve` 更正为 `uniswap_v3`（评审 M3；执行层按 `action` 而非 `protocol` 分派，仅语义清理）。
+
+## D-014 — demo 黄金路径执行读 strategy_cache（DB），fixture 仅执行层单测；确定性靠"演示前定稿"
+- 日期: 2026-06-03
+- 状态: Accepted（澄清 D-001/D-004/D-013 在运行期的落地）
+- Context: 触发事件时 UI 走 trigger API 读 `strategy_cache`（prewarm 写入）。T3.5 的 `prewarm --force` 会用 LLM 重新生成全部策略，故 DB 内容随每次 prewarm 刷新、与冻结的 `data/fixtures/golden-wsteth-depeg.json` 分叉（实测：fixture rank-1 = repay-all + remove Curve 2 步；重生成后 DB rank-1 = remove Curve 单步）。
+- 选择:
+  - demo 现场黄金路径**以 DB `strategy_cache` 为准**（体现 D-004"真生成"）；`fixture` 文件**仅**用于执行层单测（`exec:test` / `sim:test` / `exec:run --dry`）的确定性回归基线，不参与 demo 运行路径。
+  - **确定性靠"演示前定稿"**：每场 demo 前重建满仓 vnet → `pnpm strategy:prewarm --force` → 人工核对 depeg rank-1 可干净执行（amount_pct→calldata、无不可达直连 swap、HF 安全）；核对通过即为该场 demo 的黄金路径（prewarm 后 DB 固定不再变）。
+  - D-001/D-004/D-013 描述的 rank-1 step 形态是"某次生成"的快照，不再逐字代表 demo 实际；以"演示前定稿"的当场 DB 内容为准。
+- 理由: 兼顾 D-004"真实 AI 生成"卖点与 D-001 现场确定性；fixture 继续守护执行层单测回归基线。
+- 替代方案: demo 对 depeg 回退读冻结 fixture（最确定但削弱"真生成"叙事、需改 trigger 分支）——未采用，改用"演示前定稿"。
+- 影响: `app/api/events/[event_id]/trigger/route.ts`（读 DB）；演示前清单（重建 vnet + prewarm --force + 核对，见 TASKS）；评审 C：`GET /api/strategies/[wallet]/[event_id]` 已与 trigger 同形返回 `{entry,meta,generated_at}`。
