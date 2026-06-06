@@ -42,3 +42,6 @@ pnpm-debug.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Claude local tooling (preview launch config — machine-specific paths)
+/.claude/

@@ -552,7 +552,7 @@
 
 ---
 
-### T3.1 - 仓位看板 UI — [TODO]
+### T3.1 - 仓位看板 UI — [DONE]
 
 **估时**：3 小时  
 **依赖**：T1.4
@@ -567,16 +567,24 @@
 - 不需要花哨设计，但**视觉质感必须达到生产级**
 
 **完成标准**：
-- [ ] 浏览器打开后 3 秒内能看到完整仓位
-- [ ] 切换钱包能正确刷新
-- [ ] 移动端响应式（评委可能用手机看）
-- [ ] 视觉无明显瑕疵（间距、字号、对齐）
+- [x] 浏览器打开后 3 秒内能看到完整仓位（preview-temp 真实数据截图确认 $446,771 + 3 仓位 + 闲置即时渲染）
+- [x] 切换钱包能正确刷新（`usePositions` queryKey 含 address，已具备）
+- [x] 移动端响应式（mobile 375 截图：顶栏 tagline 隐藏、两栏→单列堆叠、卡片正常）
+- [x] 视觉无明显瑕疵（深色主题、数字 mono 右对齐、HF 颜色阈值、区间内绿色，无 emoji）
 
 **输出物**：仪表盘主界面
 
 **风险与备选**：低风险，主要是审美问题。如时间紧用 shadcn 默认主题即可。
 
 **实现笔记**：
+- 拆组件（PascalCase）：`AppHeader`（sticky 顶栏 + ConnectButton）、`PositionsDashboard`（纯展示，接 `WalletPositions` prop）、`PositionCard`（按 type 渲染 lending/lp_v2/lp_v3）、`EventPanelPlaceholder`（右栏占位，T3.2 替换）、`WalletEmptyState`（未连接引导）。
+- 工具：`lib/format.ts`（usd/pct/tokenAmt/shortAddr）、`lib/labels.ts`（协议友好名）、`lib/hooks/usePositions.ts`（从 page 抽出的 useQuery + schema 校验）。
+- `app/page.tsx` 瘦身为编排：`AppHeader` + `grid lg:grid-cols-[1fr_340px]`（移动端单列）；状态分支 未连接/加载(Skeleton)/错误(Alert)/成功(Dashboard)，右栏占位。
+- **深色固定**（已确认）：`theme-provider` 改 `defaultTheme="dark" enableSystem={false}`（保留 `d` 键应急）；`providers` 给 RainbowKit 同步 `darkTheme()`/`lightTheme()`。
+- HF 健康色：≥2 绿 / 1.2–2 黄 / <1.2 红；HF≥999 显示 ∞。
+- **环境坑（影响后续 UI 预览）**：`next dev`（Turbopack）在本 sandbox 处理 `rainbowkit/dist/index.css` 时 spawn PostCSS worker 报 `os error 2`（`node` 不在子进程 PATH）→ dev 起不来。`pnpm build`（SWC）正常。**预览改用 `next build` + `next start`**（`.claude/launch.json` 经 bash 注入 nvm PATH，已 gitignore）。
+- 连接态视觉用临时 `app/preview-temp/page.tsx`（server 直读 `fetchFromChain` 真实数据渲染看板）截图验证后**已删除**（注意：`_` 开头目录是 Next private folder 不路由）。
+- 验证：typecheck/lint/build/verify:schemas 全绿；desktop+mobile × 未连接/连接 四态截图确认。
 
 ---
 
@@ -804,7 +812,7 @@ Day 2 是最重的一天，建议 Day 1 提前结束（争取在第 22 小时完
 
 ## 当前状态
 
-**Day 1 + Day 2 全部完成（T2.1–T2.6 DONE）— 🚩 Gate 2 通过。下一步：Day 3 / T3.1（UI）。**
+**Day 1 + Day 2 完成 + T3.1 DONE — 🚩 Gate 2 通过。下一步：Day 3 / T3.2（事件触发面板）。**
 
 - Gate 1 已验证：`pnpm testnet:setup` 建仓（~$500K）、`/api/positions/<wallet>` 返回仓位、`pnpm llm:test` 调通 LLM 拿合法 entry。
 - T2.1 已验证：`pnpm strategy:gen-test`（depeg+slashing 合法、区分达标）、`--force-retry`（重试链路 PASS）、黄金路径冻结 `data/fixtures/golden-wsteth-depeg.json`（D-004）。
