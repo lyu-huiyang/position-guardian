@@ -1,12 +1,18 @@
 import { StrategyCard } from './StrategyCard';
+import { ReasoningPanel } from './ReasoningPanel';
+import type { StrategyMeta } from '@/lib/hooks/useTriggerEvent';
 import type { StrategyMatrixEntry } from '@/lib/types';
 
 export function StrategyMatrixView({
   entry,
   wallet,
+  meta,
+  generatedAt,
 }: {
   entry: StrategyMatrixEntry;
   wallet: string;
+  meta: StrategyMeta | null;
+  generatedAt: number;
 }) {
   const strategies = [...entry.strategies].sort((a, b) => a.rank - b.rank);
   return (
@@ -20,6 +26,7 @@ export function StrategyMatrixView({
           <StrategyCard key={s.rank} strategy={s} wallet={wallet} eventId={entry.event_id} />
         ))}
       </div>
+      <ReasoningPanel entry={entry} meta={meta} generatedAt={generatedAt} />
     </section>
   );
 }

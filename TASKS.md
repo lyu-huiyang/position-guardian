@@ -692,7 +692,7 @@
 
 ---
 
-### T3.5 - "AI 推理过程" 折叠面板 — [TODO]
+### T3.5 - "AI 推理过程" 折叠面板 — [DONE]
 
 **估时**：1.5 小时  
 **依赖**：T2.1
@@ -706,13 +706,20 @@
 - 持久化 LLM 调用 metadata（在 strategy_cache 表加字段或单独表）
 
 **完成标准**：
-- [ ] 折叠面板能展开/折叠
-- [ ] 展开后能看到完整的 LLM 输出 JSON
-- [ ] 视觉上不抢主要交互的焦点（折叠态紧凑）
+- [x] 折叠面板能展开/折叠（原生 `<details>`，截图确认）
+- [x] 展开后能看到完整的 LLM 输出 JSON（tool_use 输出 raw JSON `<pre>` 可滚动）
+- [x] 视觉上不抢主要交互的焦点（折叠态仅一行标题，置于策略矩阵底部）
 
 **输出物**：透明度面板（评委加分项！）
 
 **实现笔记**：
+- **metadata 持久化**：`strategy_cache` 加 `meta_json` 列（`lib/db/index.ts` DDL + 幂等 `ALTER TABLE` 迁移，不丢现有数据）；`lib/db/strategies.ts` 加 `StrategyMeta{model,attempts,ms,usage}`、`CachedStrategy.meta`、set/get 读写 meta_json（缺失→null）；`prewarm` 把 `generateMatrix` 的 `{model,attempts,ms,usage}` 一并存入。
+- **链路**：trigger route 返回 `data={entry,meta,generated_at}`（原 `data=entry`）；`useTriggerEvent` 返回 `TriggerResult{entry,meta,generatedAt}`（client 侧 `StrategyMetaSchema` 校验，不 import server-only 模块）；`EventTriggerPanel.onTriggered(event,result)` 透传；`page.active` 带 meta/generatedAt；`StrategyMatrixView` 接 meta 渲染面板。
+- **`components/ReasoningPanel.tsx`**（matrix 级，一次 LLM 调用生成整个 entry）：折叠 `<details>`；展开 = meta chips（model/ms/in-out tokens/attempts/生成时间）+ system prompt 节选（`STRATEGY_PLANNER_SYSTEM_PROMPT` 前 8 行，client import）+ tool_use 原始 JSON（`JSON.stringify(entry)` 可滚动）。meta 为 null 优雅降级。
+- **re-prewarm 填真实 meta（已确认方案）**：`pnpm strategy:prewarm --force` 重生成 5 事件（68s，attempts=1，不耗 block），meta 5 行写入；trigger 实测返回 `meta{model:claude-opus-4-8,ms:26349,usage:in5748/out2256}`。
+- **核对 re-prewarm 后 depeg 策略可执行**：rank-1 = `remove_liquidity@curve` 单步（无 swap、可执行）；rank-2/3 的 swap 均标 `uniswap_v3` 且为 **WETH→USDC**（流动性好，比旧 wstETH→USDC 直连强，规避 M2）。
+- **口径**：当前 re-prewarm 基于执行后仓位（debt 40k），brief 数值反映 40k；**正式演示前重建满仓 vnet 后应再 `--force` 一次**，使 brief/meta 与演示仓位一致。
+- 验证：typecheck/lint/build/verify:schemas 全绿；sqlite meta 5 行；trigger 返回 meta；ReasoningPanel 展开态截图（model/token/耗时 + raw JSON）。
 
 ---
 
@@ -834,7 +841,9 @@ Day 2 是最重的一天，建议 Day 1 提前结束（争取在第 22 小时完
 
 ## 当前状态
 
-**Day 1 + Day 2 完成 + T3.1 / T3.2 / T3.3 / T3.4 DONE — 🚩 Gate 2 通过。演示主线 UI 全通 + 真签验证 + 资产拓扑高亮。下一步：Day 3 / T3.5（AI 推理面板）。**
+**Day 1 + Day 2 完成 + T3.1–T3.5 DONE — 🚩 Gate 2 通过。演示主线 UI 全通 + 真签验证 + 拓扑高亮 + AI 推理面板。下一步：Day 3 / T3.6（端到端演练）。**
+
+- **演示前必做（D-012 + T3.5 口径）**：重建满仓 vnet（Create another one，chain 7357）→ 更新 `.env.local` 4 个 Tenderly 变量 + MetaMask 网络 RPC → `pnpm testnet:setup` → `pnpm strategy:prewarm --force`（满仓重生成策略 + meta，brief 数值对齐）。当前 vnet `cac0569a` 已被 T3.3 验证花掉（debt 40k、剩 ~1 块）。
 
 - Gate 1 已验证：`pnpm testnet:setup` 建仓（~$500K）、`/api/positions/<wallet>` 返回仓位、`pnpm llm:test` 调通 LLM 拿合法 entry。
 - T2.1 已验证：`pnpm strategy:gen-test`（depeg+slashing 合法、区分达标）、`--force-retry`（重试链路 PASS）、黄金路径冻结 `data/fixtures/golden-wsteth-depeg.json`（D-004）。

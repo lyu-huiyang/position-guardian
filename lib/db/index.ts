@@ -27,6 +27,7 @@ export function getDb(): Database.Database {
       event_id TEXT NOT NULL,
       matrix_entry_json TEXT NOT NULL,
       generated_at INTEGER NOT NULL,
+      meta_json TEXT,
       PRIMARY KEY (wallet, event_id)
     );
     CREATE TABLE IF NOT EXISTS execution_history (
@@ -40,5 +41,13 @@ export function getDb(): Database.Database {
       executed_at INTEGER NOT NULL
     );
   `);
+  // Migration for DBs created before meta_json existed (CREATE TABLE IF NOT
+  // EXISTS won't add a column to an existing table). Idempotent: ignore the
+  // "duplicate column" error on fresh tables that already have it.
+  try {
+    db.exec('ALTER TABLE strategy_cache ADD COLUMN meta_json TEXT');
+  } catch {
+    /* column already exists */
+  }
   return db;
 }

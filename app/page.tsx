@@ -13,11 +13,14 @@ import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { usePositions } from '@/lib/hooks/usePositions';
+import type { StrategyMeta } from '@/lib/hooks/useTriggerEvent';
 import type { RiskEventDef, StrategyMatrixEntry } from '@/lib/types';
 
 interface ActiveEvent {
   event: RiskEventDef;
   entry: StrategyMatrixEntry;
+  meta: StrategyMeta | null;
+  generatedAt: number;
 }
 
 function LoadingSkeleton() {
@@ -74,7 +77,14 @@ export default function Page() {
                 {data && (
                   <AssetTopology positions={data} affectedTokens={active?.event.affected_tokens} />
                 )}
-                {active && address && <StrategyMatrixView entry={active.entry} wallet={address} />}
+                {active && address && (
+                  <StrategyMatrixView
+                    entry={active.entry}
+                    wallet={address}
+                    meta={active.meta}
+                    generatedAt={active.generatedAt}
+                  />
+                )}
                 {isLoading && <LoadingSkeleton />}
                 {error && (
                   <Alert variant="destructive">
@@ -89,7 +99,14 @@ export default function Page() {
                   <EventTriggerPanel
                     wallet={address}
                     activeEventId={active?.event.id}
-                    onTriggered={(event, entry) => setActive({ event, entry })}
+                    onTriggered={(event, result) =>
+                      setActive({
+                        event,
+                        entry: result.entry,
+                        meta: result.meta,
+                        generatedAt: result.generatedAt,
+                      })
+                    }
                   />
                 )}
               </aside>

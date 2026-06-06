@@ -38,7 +38,10 @@ export async function POST(
     if (!cached) {
       return NextResponse.json({ ok: false, error: 'please prewarm first' }, { status: 404 });
     }
-    return NextResponse.json({ ok: true, data: cached.entry });
+    return NextResponse.json({
+      ok: true,
+      data: { entry: cached.entry, meta: cached.meta, generated_at: cached.generatedAt },
+    });
   } catch (err) {
     logger.error('api/events/trigger', String(err));
     return NextResponse.json({ ok: false, error: 'failed to read strategy cache' }, { status: 500 });

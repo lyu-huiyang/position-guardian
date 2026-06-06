@@ -102,7 +102,12 @@ export async function prewarm(wallet: Address, opts: PrewarmOptions = {}): Promi
       } else {
         const r = await generateMatrix(positions, market, event);
         if (r.entry) {
-          setCachedStrategy(wallet, event.id, r.entry);
+          setCachedStrategy(wallet, event.id, r.entry, {
+            model: r.model,
+            attempts: r.attempts,
+            ms: r.ms,
+            usage: r.usage,
+          });
           result = { eventId: event.id, status: 'generated', attempts: r.attempts, ms: r.ms };
         } else {
           result = { eventId: event.id, status: 'failed', attempts: r.attempts, ms: r.ms };

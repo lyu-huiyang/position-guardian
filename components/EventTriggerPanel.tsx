@@ -5,8 +5,8 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { SEVERITY_LABEL, SEVERITY_CLASS, EVENT_SEVERITY_HINT } from '@/lib/labels';
 import { useEvents } from '@/lib/hooks/useEvents';
-import { useTriggerEvent } from '@/lib/hooks/useTriggerEvent';
-import type { RiskEventDef, StrategyMatrixEntry } from '@/lib/types';
+import { useTriggerEvent, type TriggerResult } from '@/lib/hooks/useTriggerEvent';
+import type { RiskEventDef } from '@/lib/types';
 
 export function EventTriggerPanel({
   wallet,
@@ -15,7 +15,7 @@ export function EventTriggerPanel({
 }: {
   wallet: string;
   activeEventId?: string;
-  onTriggered: (event: RiskEventDef, entry: StrategyMatrixEntry) => void;
+  onTriggered: (event: RiskEventDef, result: TriggerResult) => void;
 }) {
   const { data: events, isLoading, error } = useEvents();
   const trigger = useTriggerEvent();
@@ -23,7 +23,7 @@ export function EventTriggerPanel({
   const handleTrigger = (event: RiskEventDef) => {
     trigger.mutate(
       { wallet, eventId: event.id },
-      { onSuccess: (entry) => onTriggered(event, entry) }
+      { onSuccess: (result) => onTriggered(event, result) }
     );
   };
 
