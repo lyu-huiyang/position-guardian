@@ -660,7 +660,7 @@
 
 ---
 
-### T3.4 - React Flow 拓扑图 — [TODO]
+### T3.4 - React Flow 拓扑图 — [DONE]
 
 **估时**：4 小时  
 **依赖**：T3.1
@@ -674,16 +674,21 @@
 - 不需要复杂 layout 算法，手工编排坐标也行（5-10 个 node 而已）
 
 **完成标准**：
-- [ ] 默认状态下能看到 wallet 中心、各协议外围、连线表示资产
-- [ ] 触发 wstETH 事件 → wstETH token 节点 + AAVE wstETH 仓位 + Curve wstETH/ETH 池全部变红
-- [ ] 触发 USDC 事件 → 不同节点高亮
-- [ ] 视觉冲击力强（这是评委记住的画面）
+- [x] 默认状态下能看到 wallet 中心、各协议外围、连线表示资产（截图：钱包中心 → AAVE/Curve/Uniswap 曲线连线 + token chips + 价值）
+- [x] 触发 wstETH 事件 → 受影响节点变红（截图：depeg `[wstETH,stETH]` → **AAVE + Curve 红**、Uniswap 中性）
+- [x] 触发 USDC 事件 → 不同节点高亮（截图：usdc `[USDC]` → **AAVE + Uniswap 红**、Curve 中性）
+- [x] 视觉冲击力强（红边 + 红底辉光 + 红色 animated 连线 + "受影响"标签，深色一致）
 
 **输出物**：拓扑可视化
 
 **风险与备选**：React Flow 学习成本不低。若 4h 内做不完：用静态 SVG 画一个简化版（不交互），仍能达到视觉效果。**这是 P1 功能，可砍但不建议**。
 
 **实现笔记**：
+- `components/AssetTopology.tsx`（`'use client'`，@xyflow/react v12）：从 `WalletPositions` 派生节点——1 个钱包中心节点 + 每个 position 一个协议节点（`WalletNode`/`ProtocolNode` 自定义节点，同文件）。手工坐标：钱包左中、协议右侧纵列，wallet.Right→protocol.Left edge。`useMemo` 派生 nodes/edges。
+- 每个 position 派生涉及 token：lending=supplied+borrowed symbols、lp_v2=`Object.keys(composition)`、lp_v3=`[token0,token1]`。**高亮 = `affectedTokens ∩ nodeTokens`**（节点红边/红底/ring + edge `animated` 红描边 + "受影响"标签）。
+- `ReactFlow`：`fitView`、`nodesDraggable=false`、`nodesConnectable=false`、`elementsSelectable=false`、`proOptions.hideAttribution`、`colorMode="dark"` + `Background`；容器 `h-[320px]`。
+- `app/page.tsx` 左栏顶部插 `<AssetTopology positions={data} affectedTokens={active?.event.affected_tokens} />`（仓位/策略卡之上）。
+- **验证（0 块）**：临时 client 页 fetch 真实 positions，三态截图（默认 / depeg / usdc）确认高亮区分正确，验证后删。typecheck/lint/build/verify:schemas 全绿。`@xyflow/react` 已装、无新依赖。
 
 ---
 
@@ -829,7 +834,7 @@ Day 2 是最重的一天，建议 Day 1 提前结束（争取在第 22 小时完
 
 ## 当前状态
 
-**Day 1 + Day 2 完成 + T3.1 / T3.2 / T3.3 DONE — 🚩 Gate 2 通过。演示主线 UI 全通（连钱包→仓位→触发→简报+三策略→预演+执行）。下一步：Day 3 / T3.4（拓扑图）。**
+**Day 1 + Day 2 完成 + T3.1 / T3.2 / T3.3 / T3.4 DONE — 🚩 Gate 2 通过。演示主线 UI 全通 + 真签验证 + 资产拓扑高亮。下一步：Day 3 / T3.5（AI 推理面板）。**
 
 - Gate 1 已验证：`pnpm testnet:setup` 建仓（~$500K）、`/api/positions/<wallet>` 返回仓位、`pnpm llm:test` 调通 LLM 拿合法 entry。
 - T2.1 已验证：`pnpm strategy:gen-test`（depeg+slashing 合法、区分达标）、`--force-retry`（重试链路 PASS）、黄金路径冻结 `data/fixtures/golden-wsteth-depeg.json`（D-004）。

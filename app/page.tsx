@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useAccount } from 'wagmi';
 import { AppHeader } from '@/components/AppHeader';
 import { PositionsDashboard } from '@/components/PositionsDashboard';
+import { AssetTopology } from '@/components/AssetTopology';
 import { EventTriggerPanel } from '@/components/EventTriggerPanel';
 import { RiskBriefBanner } from '@/components/RiskBriefBanner';
 import { StrategyMatrixView } from '@/components/StrategyMatrixView';
@@ -70,6 +71,9 @@ export default function Page() {
             )}
             <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
               <section className="space-y-6">
+                {data && (
+                  <AssetTopology positions={data} affectedTokens={active?.event.affected_tokens} />
+                )}
                 {active && address && <StrategyMatrixView entry={active.entry} wallet={address} />}
                 {isLoading && <LoadingSkeleton />}
                 {error && (
