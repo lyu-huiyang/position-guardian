@@ -100,8 +100,10 @@ async function main(): Promise<void> {
     allowance('stETH', CONTRACTS.UNIV3_SWAP_ROUTER_02),
   ]);
   check('USDT→AAVE pre-approved', usdtAave > 0n);
-  check('wstETH→SwapRouter pre-approved', wstethRouter > 0n);
-  check('stETH→SwapRouter NOT pre-approved', stethRouter === 0n);
+  // D-012: SwapRouter spenders are NOT pre-approved (golden rank-1 has no swap);
+  // buildExecution inserts the approve at execution time when a swap needs it.
+  check('wstETH→SwapRouter NOT pre-approved (D-012)', wstethRouter === 0n);
+  check('stETH→SwapRouter NOT pre-approved (D-012)', stethRouter === 0n);
 
   logger.info('exec-test', '--- golden rank-1 e2e ---');
   const txs1 = await buildExecution(rank(1), makeContext(wallet, await fetchFromChain(wallet)));
@@ -124,10 +126,17 @@ async function main(): Promise<void> {
   const nonApprove = txs3.filter((t) => t.action !== 'approve').map((t) => t.action);
   check('rank-3 action order (approves aside)', JSON.stringify(nonApprove) === JSON.stringify(['repay', 'remove_liquidity', 'withdraw', 'swap', 'swap']), nonApprove.join(','));
   const approves = txs3.filter((t) => t.action === 'approve');
-  check('rank-3 inserts an approve (stETH not pre-approved)', approves.length >= 1, `${approves.length} approves`);
+  // D-012: both swap inputs (wstETH→USDC, stETH→USDC) need a runtime approve to
+  // the SwapRouter, so rank-3 inserts exactly 2 approves.
+  check('rank-3 inserts 2 approves (wstETH + stETH → SwapRouter, D-012)', approves.length === 2, `${approves.length} approves`);
   for (const a of approves) {
     const ad = decodeFunctionData({ abi: erc20Abi, data: a.data });
-    check(`approve is stETH→SwapRouter`, eq(a.to, TOKEN_ADDRESSES.stETH) && ad.functionName === 'approve' && eq(ad.args[0] as string, CONTRACTS.UNIV3_SWAP_ROUTER_02));
+    check(
+      `approve is wstETH/stETH → SwapRouter`,
+      (eq(a.to, TOKEN_ADDRESSES.wstETH) || eq(a.to, TOKEN_ADDRESSES.stETH)) &&
+        ad.functionName === 'approve' &&
+        eq(ad.args[0] as string, CONTRACTS.UNIV3_SWAP_ROUTER_02)
+    );
   }
 
   if (failedCount() > 0) {
