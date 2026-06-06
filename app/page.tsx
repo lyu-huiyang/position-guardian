@@ -5,6 +5,7 @@ import { useAccount } from 'wagmi';
 import { AppHeader } from '@/components/AppHeader';
 import { PositionsDashboard } from '@/components/PositionsDashboard';
 import { AssetTopology } from '@/components/AssetTopology';
+import { AgentReasoningProgress } from '@/components/AgentReasoningProgress';
 import { EventTriggerPanel } from '@/components/EventTriggerPanel';
 import { RiskBriefBanner } from '@/components/RiskBriefBanner';
 import { StrategyMatrixView } from '@/components/StrategyMatrixView';
@@ -56,6 +57,7 @@ export default function Page() {
   const { address, isConnected } = useAccount();
   const { data, error, isLoading } = usePositions(address);
   const [active, setActive] = useState<ActiveEvent | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
 
   return (
     <div className="min-h-screen">
@@ -81,13 +83,22 @@ export default function Page() {
             )}
             <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
               <section className="min-w-0 space-y-6">
-                {active && address && (
-                  <StrategyMatrixView
-                    entry={active.entry}
-                    wallet={address}
+                {active && analyzing && (
+                  <AgentReasoningProgress
+                    key={active.event.id}
                     meta={active.meta}
-                    generatedAt={active.generatedAt}
+                    onComplete={() => setAnalyzing(false)}
                   />
+                )}
+                {active && address && !analyzing && (
+                  <div className="animate-in fade-in slide-in-from-top-2 duration-500">
+                    <StrategyMatrixView
+                      entry={active.entry}
+                      wallet={address}
+                      meta={active.meta}
+                      generatedAt={active.generatedAt}
+                    />
+                  </div>
                 )}
                 {isLoading && <LoadingSkeleton />}
                 {error && (
@@ -103,14 +114,15 @@ export default function Page() {
                   <EventTriggerPanel
                     wallet={address}
                     activeEventId={active?.event.id}
-                    onTriggered={(event, result) =>
+                    onTriggered={(event, result) => {
                       setActive({
                         event,
                         entry: result.entry,
                         meta: result.meta,
                         generatedAt: result.generatedAt,
-                      })
-                    }
+                      });
+                      setAnalyzing(true);
+                    }}
                   />
                 )}
               </aside>

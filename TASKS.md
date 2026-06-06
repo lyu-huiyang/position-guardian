@@ -764,6 +764,7 @@
     - **DAI 显示缺口**：swap-to-DAI 策略产出在看板消失 → `IDLE_TOKENS` 补 `DAI`（6 个 TokenSymbol 全覆盖）。commit `4c0d4ac`。
     - **AI 推理面板撑宽页面**：左栏 grid item 加 `min-w-0`，长 JSON 在面板内水平滚动、不再挤出右侧事件面板。
     - **拓扑图升级为演示视觉中心**：移到顶部全宽 hero（h-460）、节点做大；受影响节点脉冲发光（`alert-pulse` keyframe）；`useReactFlow().fitView` 触发时平滑聚焦受影响区；动态「⚡ 事件」节点连受影响协议、重置移除。改 `AssetTopology.tsx`/`app/page.tsx`/`globals.css`，不碰契约/prompt/执行层。用户浏览器已确认。
+    - **AI 推理过程「现场调用」回放动画**：点事件卡片 → 左栏先播 ~5s 分阶段「Agent 推理中」（读取仓位→调用 Claude(真实 model)→生成策略→校验，4 步 ×1250ms），跑完显示「✓ 推理完成」+真实 meta chips + 「展开 3 套避险策略」按钮 → 点击淡入揭晓策略卡（演示节奏可控）。**回放真数据、零 LLM 上台**（D-007 合规）。新增 `components/AgentReasoningProgress.tsx` + `app/page.tsx` 加 `analyzing` 闸门。verify 总值区间放宽到 $350K–$600K（fork 区块价格漂移，commit `8d32ea0`）。
 
 ---
 
