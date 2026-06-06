@@ -48,6 +48,13 @@
 - **修复**：`IDLE_TOKENS` 增加 `'DAI'`。golden 路径（depeg rank-1 仅 repay）不产 DAI、不受影响；本修复让广度事件（usdc_depeg swap→DAI）数值自洽。
 - **注意**：仓位有 5 分钟 SQLite 缓存（`positions_cache`），改后需重启 dev 或等缓存过期/清表才看到新结果。
 
+### prewarm 读到陈旧空仓位 → 全事件 severity=low、策略全"无需操作"（2026-06-05，已修）
+- **现象**：重建 vnet 后 setup→verify 显示满仓 $428K，但 `prewarm --force` 生成的 5 事件全 severity=low、三档全 0 步，brief 写"钱包总价值 0 美元"；生成异常快（~15s vs ~30s）。
+- **根因**：`prewarm` 读仓位用 `getCachedPositions ?? fetchFromChain`，命中了 `positions_cache` 的**陈旧空快照**——很可能是切到新 vnet 后、setup *之前*，dev server 浏览器加载页面对**空 vnet** fetch 到 $0 并缓存（5 分钟 TTL）。
+- **修复**：`lib/strategy/prewarm.ts` 在 `--force`（演示定稿路径）下**绕过 positions 缓存、直读链并刷新缓存**；非 force 保持 cache-first。即时止血用 `DELETE FROM positions_cache` + 重摇 prewarm。
+- **辨认**：prewarm 后若 severity 全 low / brief 出现"总价值 0 美元" → 清 `positions_cache` 重摇。
+- **附带**：本次同时观察到 LLM 非确定性——某次 depeg rank-1 抽到含 `wstETH/stETH→USDC` 直连 swap（M2、不可达），重摇后回到干净的单步 repay。印证 D-014「演示前定稿需人工核对 rank-1」。
+
 ## 演练中新发现（T3.6 期间追加）
 
 ### vnet 块耗尽的失败信号（2026-06-03 演练第 1 次观察）

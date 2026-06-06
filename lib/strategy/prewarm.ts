@@ -85,7 +85,11 @@ export async function prewarm(wallet: Address, opts: PrewarmOptions = {}): Promi
   const { force = false, onProgress } = opts;
   const t0 = Date.now();
 
-  const cached = getCachedPositions(wallet);
+  // On --force (demo-prep) bypass any cached positions snapshot and read the
+  // chain fresh, then refresh the cache. Otherwise a stale empty snapshot — e.g.
+  // a page load hitting a just-created empty vnet BEFORE setup — would make every
+  // strategy a no-op (severity=low, 0 steps). Non-forced runs keep cache-first.
+  const cached = force ? undefined : getCachedPositions(wallet);
   const positions = cached ?? (await fetchFromChain(wallet));
   if (!cached) setCachedPositions(wallet, positions);
 
