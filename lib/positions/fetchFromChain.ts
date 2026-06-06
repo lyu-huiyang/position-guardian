@@ -28,7 +28,9 @@ import {
 } from '@/lib/types';
 
 const CHAIN_ID = 7357 as const;
-const IDLE_TOKENS: TokenSymbol[] = ['wstETH', 'stETH', 'WETH', 'USDC', 'USDT'];
+// DAI included so swap-to-DAI strategy outputs (e.g. usdc_depeg rank-2/3) show up
+// as idle balance and count toward total value instead of silently vanishing.
+const IDLE_TOKENS: TokenSymbol[] = ['wstETH', 'stETH', 'WETH', 'USDC', 'USDT', 'DAI'];
 const DUST = 0.0001;
 
 function usd(symbol: TokenSymbol, amount: number): number {

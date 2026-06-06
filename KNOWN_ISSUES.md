@@ -40,6 +40,14 @@
 
 ---
 
+## 演练中已修复（T3.6）
+
+### swap-to-DAI 策略产出在看板"凭空消失"（2026-06-04，已修）
+- **现象**：执行 usdc_depeg rank-3（含 2 笔 `USDC→DAI` swap）后刷新，钱包确实收到 ~$96k DAI（tx 已上链），但仓位看板"闲置余额"无 DAI、总值掉得比预期多。
+- **根因**：`lib/positions/fetchFromChain.ts` 的 `IDLE_TOKENS` 固定列表只含 wstETH/stETH/WETH/USDC/USDT，**漏了 DAI**（虽然 DAI 已在 `TOKEN_ADDRESSES`/`TOKEN_DECIMALS`/`PRICE_USD`）。读不到 → 不显示也不计入总值。
+- **修复**：`IDLE_TOKENS` 增加 `'DAI'`。golden 路径（depeg rank-1 仅 repay）不产 DAI、不受影响；本修复让广度事件（usdc_depeg swap→DAI）数值自洽。
+- **注意**：仓位有 5 分钟 SQLite 缓存（`positions_cache`），改后需重启 dev 或等缓存过期/清表才看到新结果。
+
 ## 演练中新发现（T3.6 期间追加）
 
 ### vnet 块耗尽的失败信号（2026-06-03 演练第 1 次观察）
