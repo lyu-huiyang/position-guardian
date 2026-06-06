@@ -27,9 +27,10 @@
 
 ## 运维注意（非 bug，演示前务必处理）
 
-### 免费 vnet 块配额（D-012）
-- 免费 Tenderly Virtual TestNet ≈ 20 虚拟块；`testnet:setup` 吃 ~13 笔。
-- 黄金路径 rank-1 = 1 块/次；约 7 块空闲后需**重建 vnet**（见 `docs/demo-runbook.md` §0）。
+### Tenderly 免费层有两个独立配额（D-012；2026-06-03 实测厘清）
+- **per-vnet 块高**：当前账号 **50 块/vnet**（dashboard `n/50`）。setup 13 笔后余 ~37 块，setup + 整轮 10 次 rank-1 演练一个 vnet 够用，不必中途重建。（早期看到的"20 块"是另一账号/plan 状态。）
+- **账户级 RU 配额**（真正的瓶颈）：跨所有 vnet 共享的月度计算额度，trigger/simulate/exec/admin-cheat 都消耗。耗尽时**任何写/admin RPC**（`eth_sendRawTransaction`、`tenderly_setStorageAt`…）报 `quota limit for your current plan`，新建 vnet 也救不了——读仍可能正常。换新账号可刷新；正式比赛日怕耗尽可临时开新账号专用或升级付费。
+- **省块 ≠ 省 RU**：曾试过把 setup 的 7 笔 approve 改 `tenderly_setStorageAt`（省块到 6），但 brute-force 探槽发了 ~72 次 admin 写、**反把账户 RU 烧爆**；已回退原版 13 笔真 approve（~22 次操作，最省 RU）。结论：块不是瓶颈、RU 才是，原版 setup 即 RU 最优。
 
 ### MetaMask RPC 随 vnet 重建更新
 - chain id 始终 7357，MetaMask 不会自动换 RPC；重建 vnet 后必须手动把 7357 网络的 RPC 改成新 Public RPC，否则旧 RPC 返回 400、交易发不出（T3.3 现场踩坑）。
