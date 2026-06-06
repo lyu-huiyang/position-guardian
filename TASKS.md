@@ -723,7 +723,7 @@
 
 ---
 
-### T3.6 - 端到端演练 + Bug 修复 — [TODO]
+### T3.6 - 端到端演练 + Bug 修复 — [DOING]
 
 **估时**：4 小时  
 **依赖**：T3.3, T3.4, T3.5
@@ -749,6 +749,16 @@
 **风险与备选**：这一步必做。Hackathon 现场翻车率与"是否做过 10 次完整演练"高度相关。
 
 **实现笔记**：
+- **阶段 0 — 重建满仓 vnet + 定稿（2026-06-03，已完成）**：
+  - 新 vnet `596b6989-…071a`（admin `07e67181-…`），`.env.local` 5 处更新（4 public + 1 admin，高风险动作已回显确认）。
+  - `testnet:setup` 13 笔全成功 → `testnet:verify` ≈ **$445,868**，AAVE debt 80k / HF 1.65，Curve $95K，UniV3 $126K。
+  - `strategy:prewarm --force` 5/5 generated（68s，attempts=1，零失败）。
+  - **depeg rank-1 定稿（D-014，用户拍板）**：当场 DB 生成的 rank-1 = **单步 `repay USDT 50% 债`**（仅 AAVE、1 笔、1 块、AAVE 对 USDT 已预授权 → 零 approve 弹窗、HF 1.65→~2.5、不碰 swap/M2）。比 D-013 设想的 repay+Curve 更窄但更稳；多协议广度由 rank-2/3 + UniV3 仓位承载。MetaMask 已配新 RPC。
+- **阶段 1 — 演练资产 + 异常审查（已完成）**：
+  - `docs/demo-runbook.md`：演示前必做清单（§0）+ 黄金路径形态（§1）+ 3 分钟逐步脚本（§2）+ 故障检查清单（§3）+ 10 次演练记录表（§4）。
+  - `KNOWN_ISSUES.md`：M2（rank-2/3 直连 swap）/ C4 / envelope helper 归档为「接受不修，不在黄金路径」；运维注意（块配额、MetaMask RPC、gas 估算）。
+  - **错误处理审查（无需改代码）**：仓位 fetch 失败→红 Alert；事件触发失败→红字（未预热有专门提示）；预演失败→红框；模拟 revert→禁用签名；拒签/链上 revert→停在失败步+中文错误；执行成功→自动刷新仓位。完成标准「断网不崩溃有友好提示」现状已满足。
+- **阶段 2 — 正式 10 次演练（待用户主导浏览器，进行中）**：按 runbook §2 跑，记录入 §4 表；发现 bug 则修+commit，不修的入 KNOWN_ISSUES。
 
 ---
 
