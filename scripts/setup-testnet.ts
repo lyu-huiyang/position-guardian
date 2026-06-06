@@ -48,6 +48,10 @@ async function main(): Promise<void> {
   logger.info('setup', `wallet ${me}`);
 
   // Idempotency guard: if AAVE already has debt, assume built.
+  // NOTE: --force does NOT tear down existing positions — it re-supplies/borrows
+  // ON TOP of them, doubling balances. Only run --force on a FRESH vnet (the
+  // intended workflow per D-012: rebuild the vnet each demo), never to "rebuild"
+  // a vnet that already has positions.
   const acct = await publicClient.readContract({
     address: CONTRACTS.AAVE_V3_POOL,
     abi: AAVE_POOL_ABI,
@@ -55,7 +59,7 @@ async function main(): Promise<void> {
     args: [me],
   });
   if (acct[1] > 0n && !force) {
-    logger.warn('setup', 'AAVE debt already present — wallet looks set up. Use --force to rebuild.');
+    logger.warn('setup', 'AAVE debt already present — wallet looks set up. Create a FRESH vnet rather than --force (which would stack positions).');
     return;
   }
 

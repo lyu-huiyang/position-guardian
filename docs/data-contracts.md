@@ -8,7 +8,7 @@
 1. **zod schema 是真理**：TS 类型从 schema 推导（`z.infer<typeof XSchema>`），不要手写类型
 2. **跨边界必校验**：以下边界**必须**用 `Schema.parse()` 或 `Schema.safeParse()`：
    - LLM 输出 → 业务代码
-   - 外部 API 响应（DeBank / DefiLlama / Tenderly）→ 业务代码
+   - 外部数据（viem 直读 Tenderly RPC（D-002，已弃用 DeBank）/ 预录市场快照 / Tenderly）→ 业务代码
    - 客户端 → API Route
    - DB 读出（JSON 字段）→ 业务代码
 3. **内部传递不重复校验**：同一进程内函数间传 `WalletPositions` 类型对象不需要再 parse 一次
@@ -404,11 +404,11 @@ export const MarketContextSchema = z.object({
 export type MarketContext = z.infer<typeof MarketContextSchema>;
 ```
 
-**数据来源**：
-- `prices`：DefiLlama `/prices/current`
-- `pools`：DefiLlama `/pools`（筛选 Curve + Uniswap 主池）
-- `aave_markets`：DefiLlama `/protocol/aave-v3` 或 AAVE 子图
-- Demo 用静态快照（演示前一天拉一次保存到 `data/market-snapshot.json`），不实时拉（该文件由 T2.1 生成；shape = `MarketContextSchema`）
+**数据来源**（以下 DefiLlama 仅生产规划；**demo 不实时拉、走预录快照**，D-007）：
+- `prices`：（生产）DefiLlama `/prices/current`
+- `pools`：（生产）DefiLlama `/pools`（筛选 Curve + Uniswap 主池）
+- `aave_markets`：（生产）DefiLlama `/protocol/aave-v3` 或 AAVE 子图
+- **Demo（实际路径）**：静态快照 `data/market-snapshot.json`（演示前生成、不实时拉；shape = `MarketContextSchema`）
 
 ---
 
@@ -732,7 +732,7 @@ export function parseOrThrow<T extends z.ZodTypeAny>(
   return result.data;
 }
 
-// LLM 输出专用：失败时返回 null 而非抛错，方便重试逻辑
+// LLM 输出专用：失败时返回 { ok:false, errors } 而非抛错，把具体字段错误反馈给模型重试
 export function parseLlmOutput<T extends z.ZodTypeAny>(
   schema: T,
   data: unknown

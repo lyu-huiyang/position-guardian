@@ -28,7 +28,6 @@ export function useExecuteStrategy() {
   const { sendTransactionAsync } = useSendTransaction();
   const publicClient = usePublicClient();
   const [steps, setSteps] = useState<ExecStepState[]>([]);
-  const [current, setCurrent] = useState(-1);
   const [status, setStatus] = useState<'idle' | 'running' | 'success' | 'failed'>('idle');
   const [error, setError] = useState<string | undefined>(undefined);
 
@@ -41,7 +40,6 @@ export function useExecuteStrategy() {
       const txHashes: Hex[] = [];
 
       for (let i = 0; i < txs.length; i++) {
-        setCurrent(i);
         setSteps((prev) => prev.map((s, idx) => (idx === i ? { ...s, status: 'sending' } : s)));
         try {
           const hash = await sendTransactionAsync({
@@ -76,10 +74,9 @@ export function useExecuteStrategy() {
 
   const reset = useCallback(() => {
     setSteps([]);
-    setCurrent(-1);
     setStatus('idle');
     setError(undefined);
   }, []);
 
-  return { execute, reset, steps, current, status, error, running: status === 'running' };
+  return { execute, reset, steps, status, error, running: status === 'running' };
 }

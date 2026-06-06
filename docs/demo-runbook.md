@@ -39,6 +39,7 @@ vnet 块预算：当前账号 **50 块/vnet**（dashboard 显示 `n/50`），set
 
 - **rank-1 干净性**：单步 repay，AAVE 对 USDT 已预授权（setup 第 13 笔）→ **现场零 approve 弹窗，只签 1 笔**；repay-only HF 只升不降；不碰 swap、不触 M2。
 - **多协议广度**叙事由 rank-2/3 + UniV3 仓位（pos_003 $126K）承载，**不放在 rank-1**（D-013/D-014）。
+- **fixture vs DB（避免误读）**：冻结的 `data/fixtures/golden-wsteth-depeg.json` 的 rank-1 是 **2 步（repay + 撤 Curve 20%）**，仅供执行层单测；**demo 现场以当场 prewarm 的 DB 为准**（可能是单步 repay，本场即如此）。两者不同是预期的（D-014：fixture≠demo 运行路径），**以"演示前定稿"的当场 DB 为权威**。
 - rank-3 含直连 swap（M2 已知风险）：**演示不签 rank-3 真交易**；如需展示，停在预演 Dialog 看「模拟显示该方案会失败 → 禁用签名」即可（正好佐证安全拦截）。
 
 ---

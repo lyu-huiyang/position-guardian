@@ -90,7 +90,7 @@ function EventNode({ data }: NodeProps) {
     <div className="animate-alert-pulse max-w-[200px] rounded-xl border border-red-500/70 bg-red-500/15 px-4 py-3 text-center shadow-lg">
       <Handle type="target" position={Position.Left} className="!bg-red-400/70" />
       <div className="text-[11px] uppercase tracking-wide text-red-300/80">风险事件</div>
-      <div className="mt-0.5 text-sm font-semibold text-red-200">⚡ {d.label}</div>
+      <div className="mt-0.5 text-sm font-semibold text-red-200">{d.label}</div>
     </div>
   );
 }

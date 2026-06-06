@@ -17,7 +17,9 @@ export async function POST(
   const { event_id } = await ctx.params;
   const evt = RiskEventIdSchema.safeParse(event_id);
   if (!evt.success) {
-    return NextResponse.json({ ok: false, error: 'unknown event_id' }, { status: 400 });
+    // Well-formed path naming a non-existent event → 404 (consistent with the
+    // un-prewarmed 404 below), not 400.
+    return NextResponse.json({ ok: false, error: 'unknown event_id' }, { status: 404 });
   }
 
   let body: unknown;

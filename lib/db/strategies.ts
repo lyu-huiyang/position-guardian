@@ -4,6 +4,7 @@
  * (D-007). The signal layer reads them in <50ms on event trigger.
  */
 import { getDb, nowSec } from './index';
+import { logger } from '@/lib/logger';
 import {
   parseOrThrow,
   StrategyMatrixEntrySchema,
@@ -36,12 +37,19 @@ function parseMeta(raw: string | null): StrategyMeta | null {
 
 type Row = { matrix_entry_json: string; meta_json: string | null; generated_at: number };
 
-function rowToCached(row: Row): CachedStrategy {
-  return {
-    entry: parseOrThrow(StrategyMatrixEntrySchema, JSON.parse(row.matrix_entry_json), 'strategy_cache'),
-    meta: parseMeta(row.meta_json),
-    generatedAt: row.generated_at,
-  };
+// Returns null on a corrupt/stale row (bad JSON or schema drift between prewarm
+// and demo) so callers treat it as a cache-miss → the trigger route answers a
+// clean 404 "please prewarm first" instead of a 500 (strategy_cache is the
+// demo's single source of truth, D-014).
+function rowToCached(row: Row): CachedStrategy | null {
+  let entry: StrategyMatrixEntry;
+  try {
+    entry = parseOrThrow(StrategyMatrixEntrySchema, JSON.parse(row.matrix_entry_json), 'strategy_cache');
+  } catch (err) {
+    logger.warn('strategy_cache', `corrupt entry treated as cache-miss: ${String(err)}`);
+    return null;
+  }
+  return { entry, meta: parseMeta(row.meta_json), generatedAt: row.generated_at };
 }
 
 export function getCachedStrategy(wallet: string, eventId: RiskEventId): CachedStrategy | null {
@@ -79,7 +87,7 @@ export function getCachedStrategies(wallet: string): CachedStrategy[] {
       'SELECT matrix_entry_json, meta_json, generated_at FROM strategy_cache WHERE wallet = ? ORDER BY event_id'
     )
     .all(wallet.toLowerCase()) as Row[];
-  return rows.map(rowToCached);
+  return rows.map(rowToCached).filter((c): c is CachedStrategy => c !== null);
 }
 
 export function countCachedStrategies(wallet: string): number {

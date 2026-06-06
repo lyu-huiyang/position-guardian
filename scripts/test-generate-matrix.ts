@@ -166,12 +166,19 @@ async function main(): Promise<void> {
   }
   printEntry('slashing', slash.entry, slash.ms, slash.attempts);
 
-  // Freeze the depeg entry as the execution-layer golden fixture (D-004).
-  const dir = join(process.cwd(), 'data/fixtures');
-  mkdirSync(dir, { recursive: true });
-  const fixturePath = join(dir, 'golden-wsteth-depeg.json');
-  writeFileSync(fixturePath, `${JSON.stringify(depeg.entry, null, 2)}\n`);
-  logger.info('gen-test', `froze golden depeg fixture → ${fixturePath}`);
+  // Freeze the depeg entry as the execution-layer golden fixture (D-004) ONLY
+  // with an explicit --freeze flag. The execution tests (exec/sim) depend on
+  // this fixture, so overwriting it on every gen-test run would silently move
+  // their baseline.
+  if (process.argv.includes('--freeze')) {
+    const dir = join(process.cwd(), 'data/fixtures');
+    mkdirSync(dir, { recursive: true });
+    const fixturePath = join(dir, 'golden-wsteth-depeg.json');
+    writeFileSync(fixturePath, `${JSON.stringify(depeg.entry, null, 2)}\n`);
+    logger.info('gen-test', `froze golden depeg fixture → ${fixturePath}`);
+  } else {
+    logger.info('gen-test', 'skipped fixture freeze (pass --freeze to overwrite golden-wsteth-depeg.json)');
+  }
 
   logger.info(
     'gen-test',

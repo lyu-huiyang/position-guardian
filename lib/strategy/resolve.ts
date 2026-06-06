@@ -45,7 +45,13 @@ const RepayParamsSchema = z.object({
 });
 
 function toUnits(human: number, token: TokenSymbol): bigint {
-  return parseUnits(human.toFixed(DEC[token]) as `${number}`, DEC[token]);
+  const dec = DEC[token];
+  // Truncate (floor) to `dec` decimals rather than round half-up: float error
+  // must never resolve to MORE than the wallet holds, or a "100% of balance"
+  // swap/repay would over-pull and revert.
+  const [int, frac = ''] = human.toFixed(dec + 6).split('.');
+  const kept = frac.slice(0, dec);
+  return parseUnits((kept ? `${int}.${kept}` : int) as `${number}`, dec);
 }
 
 function findLending(ctx: ExecutionContext): LendingPosition {
@@ -110,8 +116,14 @@ export async function resolveStep(step: StrategyStep, ctx: ExecutionContext): Pr
     }
     case 'swap': {
       const p = parseOrThrow(SwapParamsSchema, step.params, 'resolve:swap');
+      if (p.from_token === p.to_token) {
+        throw new Error(`resolve:swap from_token === to_token (${p.from_token}) — no-op swap`);
+      }
       const bal = ctx.balances.get(p.from_token) ?? 0;
       const humanIn = bal * p.amount_pct_of_balance;
+      if (humanIn <= 0) {
+        throw new Error(`resolve:swap zero amount in (no ${p.from_token} balance) — would revert`);
+      }
       const humanOut = (humanIn * (PRICE_USD[p.from_token] ?? 0)) / (PRICE_USD[p.to_token] ?? 1);
       const minOut = humanOut * (1 - p.max_slippage_bps / 10_000);
       return {

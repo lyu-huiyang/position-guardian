@@ -17,7 +17,7 @@ export async function GET(
   }
   const evt = RiskEventIdSchema.safeParse(event_id);
   if (!evt.success) {
-    return NextResponse.json({ ok: false, error: 'unknown event_id' }, { status: 400 });
+    return NextResponse.json({ ok: false, error: 'unknown event_id' }, { status: 404 });
   }
 
   try {

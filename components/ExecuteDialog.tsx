@@ -61,7 +61,7 @@ export function ExecuteDialog({
     const txs: TransactionRequest[] = sim.data.txs.map((t) => ({
       to: t.to as Address,
       data: t.data as Hex,
-      value: BigInt(t.value),
+      value: BigInt(t.value || '0'),
       label: t.label,
       action: t.action as StrategyAction | 'approve',
     }));

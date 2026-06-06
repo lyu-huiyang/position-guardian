@@ -18,6 +18,12 @@
 - **影响**：当前定稿 fixture / 黄金路径不触发。
 - **决策**：接受，超出 hackathon 范围。
 
+### resolve 多步"估算运行余额"喂给后续 repay-all（rank-2/3 链，非黄金路径）
+- **现象**：`buildExecution` 把一笔 swap 的**估算产出**（`humanOut × 0.97` 折扣）写入运行余额，后续步骤的 "repay/swap 100% of balance" 据此解析绝对额。若真实链上产出低于估算，后一步可能 over-pull → revert。
+- **缓解**：`toUnits` 已改为**截断（floor）**、不再半进上取；swap 已加 `from===to`/零额 throw；签名前 Tenderly 模拟（D-006）对真 revert 会拦签。
+- **影响**：仅 rank-2/3 含 swap 的链；**黄金路径 rank-1（单步 repay，无 swap）不触**。
+- **决策**：接受不深改（彻底修需逐步读链上实额，超范围）。
+
 ### 8-route `{ok,data}` envelope helper 未抽象
 - **现象**：8 个 API route 各自手写统一响应封装，未提取公共 helper。
 - **影响**：纯代码整洁度，无功能影响。

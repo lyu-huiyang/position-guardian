@@ -12,8 +12,15 @@ import { prewarm } from '@/lib/strategy/prewarm';
 import { logger } from '@/lib/logger';
 
 function pickWallet(): Address {
-  const arg = process.argv.slice(2).find((a) => /^0x[a-fA-F0-9]{40}$/.test(a));
-  return (arg as Address | undefined) ?? getWalletClient().account.address;
+  const positional = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+  // A malformed positional arg must abort rather than silently fall back to the
+  // demo wallet — otherwise you'd prewarm the wrong address and not notice.
+  const bad = positional.find((a) => !/^0x[a-fA-F0-9]{40}$/.test(a));
+  if (bad) {
+    logger.error('prewarm', `invalid wallet argument "${bad}" (expected 0x + 40 hex) — aborting`);
+    process.exit(1);
+  }
+  return (positional[0] as Address | undefined) ?? getWalletClient().account.address;
 }
 
 async function main(): Promise<void> {
