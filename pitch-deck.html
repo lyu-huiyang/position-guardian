@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Position Guardian — Pitch</title>
+<!-- Fonts: Sora (display) · JetBrains Mono (telemetry/chrome) · Noto Sans SC (CJK body). Never system fonts. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ===========================================
+   THEME — "Contagion Monitor"
+   Risk-terminal aesthetic: near-black canvas, desaturated teal
+   data accent, amber warning, red source. Change these vars to
+   retheme the whole deck.
+   =========================================== */
+:root{
+  --stage-bg:#05080a;
+  --panel:#0a1014;
+  --panel-2:#0c141a;
+  --line:#15212a;
+  --line-soft:#101a21;
+  --text:#e6f0f1;
+  --text-2:#aebac1;
+  --muted:#67808a;
+  --teal:#34d3c0;          /* on-chain / data accent */
+  --teal-soft:#7fe9dc;
+  --teal-dim:rgba(52,211,192,.12);
+  --amber:#f0a830;         /* warning */
+  --red:#e8503a;           /* source / danger */
+  --font-display:'Sora',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+  --font-cjk:'Noto Sans SC',sans-serif;
+  --ease:cubic-bezier(.18,.9,.24,1);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+
+/* ===========================================
+   FIXED 16:9 STAGE — viewport-base.css (verbatim)
+   =========================================== */
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--stage-bg);}
+.deck-viewport{position:fixed;inset:0;overflow:hidden;background:var(--stage-bg);}
+.deck-stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;background:var(--stage-bg);}
+.slide{position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;display:block;visibility:hidden;opacity:0;pointer-events:none;background:var(--stage-bg);}
+.slide.active,.slide.visible{visibility:visible;opacity:1;pointer-events:auto;z-index:1;}
+img,video,canvas,svg{max-width:100%;max-height:100%;}
+.deck-controls{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:1000;}
+@media print{
+  html,body{width:1920px;height:auto;overflow:visible;background:#fff;}
+  .deck-viewport{position:static;overflow:visible;background:#fff;}
+  .deck-stage{position:static;width:auto;height:auto;transform:none !important;background:none;}
+  .slide{position:relative;display:block !important;visibility:visible !important;opacity:1 !important;pointer-events:auto !important;width:1920px;height:1080px;break-after:page;page-break-after:always;}
+  .slide:last-child{break-after:auto;page-break-after:auto;}
+  .deck-controls{display:none !important;}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.2s !important;}
+}
+
+/* ===========================================
+   SHARED SLIDE SCAFFOLD
+   =========================================== */
+.slide{
+  font-family:var(--font-display);color:var(--text);
+  background:
+    radial-gradient(1100px 720px at 78% 8%,rgba(52,211,192,.05),transparent 62%),
+    linear-gradient(180deg,#060a0d 0%,#04070a 100%);
+}
+/* faint scanning grid, masked toward edges */
+.slide::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:64px 64px;opacity:.30;
+  -webkit-mask-image:radial-gradient(circle at 60% 42%,#000 32%,transparent 80%);
+  mask-image:radial-gradient(circle at 60% 42%,#000 32%,transparent 80%);
+}
+.pad{position:absolute;inset:0;padding:74px 120px;display:flex;flex-direction:column;z-index:2;}
+
+/* top masthead chrome */
+.bar{display:flex;justify-content:space-between;align-items:center;
+  border-bottom:1px solid var(--line);padding-bottom:20px;
+  font-family:var(--font-mono);font-size:16px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);}
+.bar .brand{color:var(--text);font-weight:500;letter-spacing:.22em;}
+.bar .brand i{color:var(--teal);font-style:normal;}
+.bar .sec{color:var(--muted);}
+.bar .sec b{color:var(--teal);font-weight:500;}
+
+/* bottom hairline footer chrome */
+.foot{margin-top:auto;border-top:1px solid var(--line);padding-top:18px;
+  display:flex;justify-content:space-between;align-items:center;
+  font-family:var(--font-mono);font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);}
+.foot .mm{color:var(--text-2);letter-spacing:.05em;text-transform:none;font-family:var(--font-display);font-weight:500;font-size:16px;}
+.foot .mm span{color:var(--teal);}
+
+.body{flex:1;display:flex;flex-direction:column;justify-content:center;padding:30px 0;}
+
+/* telemetry label / kicker */
+.telem{display:inline-flex;align-items:center;gap:14px;font-family:var(--font-mono);
+  font-size:16px;letter-spacing:.26em;text-transform:uppercase;color:var(--teal);}
+.telem.warn{color:var(--amber);}
+.telem.crit{color:var(--red);}
+.led{width:10px;height:10px;border-radius:50%;background:currentColor;box-shadow:0 0 12px currentColor;animation:blink 1.5s steps(1) infinite;}
+
+h1{font-size:118px;line-height:.95;font-weight:800;letter-spacing:-.025em;}
+h1 .g{background:linear-gradient(90deg,var(--teal),var(--teal-soft));-webkit-background-clip:text;background-clip:text;color:transparent;}
+h2{font-size:62px;line-height:1.05;font-weight:700;letter-spacing:-.02em;}
+h2 .g{color:var(--teal);}
+.lead{font-family:var(--font-cjk);font-weight:300;font-size:28px;line-height:1.6;color:var(--text-2);}
+
+/* ===========================================
+   ENTRANCE ANIMATIONS — staggered via --d
+   =========================================== */
+.reveal{opacity:0;transform:translateY(30px);
+  transition:opacity .8s var(--ease),transform .8s var(--ease);transition-delay:var(--d,0s);}
+.slide.visible .reveal{opacity:1;transform:none;}
+.reveal-x{opacity:0;transform:translateX(-44px);
+  transition:opacity .8s var(--ease),transform .8s var(--ease);transition-delay:var(--d,0s);}
+.slide.visible .reveal-x{opacity:1;transform:none;}
+@keyframes blink{0%,62%{opacity:1}63%,100%{opacity:.22}}
+@keyframes dash{to{stroke-dashoffset:-36}}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+
+/* ===========================================
+   CONTAGION NODE GRAPH (signature device)
+   =========================================== */
+.graph-wrap{position:relative;width:100%;height:100%;}
+.flow{stroke:var(--line);stroke-width:1.6;fill:none;}
+.flow.live{stroke:url(#fg);stroke-width:2.6;stroke-dasharray:8 10;}
+.slide.visible .flow.live{animation:dash 1.1s linear infinite;}
+.node{position:absolute;transform:translate(-50%,-50%);text-align:center;}
+.node .ring{width:104px;height:104px;border-radius:50%;border:1.5px solid var(--line);
+  background:rgba(8,14,18,.78);display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-mono);font-weight:700;font-size:19px;color:var(--text-2);letter-spacing:.04em;}
+.node.hit .ring{border-color:var(--amber);color:var(--amber);box-shadow:0 0 30px rgba(240,168,48,.32);}
+.node.src .ring{border-color:var(--red);color:var(--red);box-shadow:0 0 36px rgba(232,80,58,.4);}
+.node.safe .ring{border-color:var(--teal);color:var(--teal);box-shadow:0 0 30px rgba(52,211,192,.3);}
+.node .cap{margin-top:12px;font-family:var(--font-mono);font-size:12px;letter-spacing:.12em;
+  color:var(--muted);text-transform:uppercase;}
+.clock{position:absolute;font-family:var(--font-mono);font-size:15px;letter-spacing:.2em;
+  color:var(--amber);text-transform:uppercase;}
+
+/* ===========================================
+   S1 — problem anchor
+   =========================================== */
+.s1-grid{display:grid;grid-template-columns:1.02fr .98fr;gap:40px;flex:1;align-items:center;}
+.s1 h1{margin:26px 0 0;}
+.anchor{margin-top:34px;border-left:2px solid var(--red);padding:8px 0 8px 24px;max-width:760px;}
+.anchor .big{font-family:var(--font-mono);font-size:23px;color:var(--text);letter-spacing:.01em;line-height:1.5;}
+.anchor .big b{color:var(--red);font-weight:700;}
+.anchor .big em{color:var(--amber);font-style:normal;font-weight:700;}
+.anchor .src{margin-top:10px;font-family:var(--font-mono);font-size:13px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;}
+.pains{margin-top:38px;display:flex;flex-direction:column;gap:16px;max-width:740px;}
+.pain{display:flex;gap:18px;align-items:flex-start;font-family:var(--font-cjk);font-weight:300;font-size:23px;color:var(--text-2);line-height:1.45;}
+.pain .ix{font-family:var(--font-mono);font-size:14px;color:var(--teal);padding-top:5px;flex:none;letter-spacing:.06em;}
+.pain b{color:var(--text);font-weight:500;}
+
+/* ===========================================
+   S2 — solution + mental model
+   =========================================== */
+.oneliner{font-size:50px;font-weight:700;line-height:1.18;letter-spacing:-.01em;max-width:1500px;}
+.oneliner .g{color:var(--teal);}
+.pipe{display:grid;grid-template-columns:1fr 60px 1fr 60px 1fr;align-items:stretch;margin-top:54px;gap:0;}
+.step{background:linear-gradient(180deg,var(--panel),var(--panel-2));border:1px solid var(--line);
+  border-radius:12px;padding:30px 30px 32px;position:relative;overflow:hidden;}
+.step::after{content:"";position:absolute;left:0;top:0;width:100%;height:3px;
+  background:linear-gradient(90deg,var(--teal),transparent);}
+.step .no{font-family:var(--font-mono);font-size:14px;color:var(--teal);letter-spacing:.18em;}
+.step .t{font-size:27px;font-weight:600;margin:14px 0 10px;}
+.step .d{font-family:var(--font-cjk);font-weight:300;font-size:19px;color:var(--text-2);line-height:1.5;}
+.arrow{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:30px;}
+.paradigm{margin-top:44px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;}
+.paradigm .lbl{font-family:var(--font-mono);font-size:14px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-right:8px;}
+.chip{border:1px solid var(--line);background:var(--teal-dim);color:var(--text);
+  padding:10px 20px;border-radius:999px;font-family:var(--font-mono);font-size:16px;letter-spacing:.04em;}
+.chip b{color:var(--teal);font-weight:700;}
+
+/* ===========================================
+   S3 — demo filmstrip with mock UI windows
+   =========================================== */
+.filmstrip{display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr);gap:18px 28px;flex:1;min-height:0;margin-top:10px;}
+.frame{display:flex;flex-direction:column;min-height:0;}
+.win{flex:1;min-height:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;
+  display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,.45);}
+.win .tt{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);
+  background:var(--panel-2);font-family:var(--font-mono);font-size:12px;color:var(--muted);letter-spacing:.08em;}
+.win .tt .dot{width:9px;height:9px;border-radius:50%;background:#26323a;}
+.win .tt .dot.r{background:var(--red);}.win .tt .dot.a{background:var(--amber);}.win .tt .dot.g{background:var(--teal);}
+.win .tt .name{margin-left:8px;text-transform:uppercase;}
+/* mock body — swap for a real screenshot by replacing .mock with:
+   <img class="shot" src="assets/demo-1.png" alt="..."> (see comments in each frame) */
+.mock{flex:1;padding:16px;position:relative;display:flex;flex-direction:column;gap:10px;min-height:300px;}
+.shot{flex:1;min-height:0;width:100%;object-fit:contain;object-position:center top;display:block;background:#06090c;}
+.cap{margin-top:10px;font-family:var(--font-cjk);font-weight:300;font-size:17px;color:var(--text-2);line-height:1.4;}
+.cap .n{font-family:var(--font-mono);color:var(--teal);font-size:14px;margin-right:8px;letter-spacing:.1em;}
+/* mock: briefing banner + mini topology */
+.banner{background:rgba(232,80,58,.14);border:1px solid rgba(232,80,58,.5);border-radius:7px;
+  padding:9px 12px;font-family:var(--font-cjk);font-size:14px;color:#ffb3a6;line-height:1.35;}
+.mini-graph{flex:1;position:relative;}
+.mini-node{position:absolute;width:54px;height:54px;border-radius:50%;border:1.4px solid var(--line);
+  background:rgba(8,14,18,.8);display:flex;align-items:center;justify-content:center;transform:translate(-50%,-50%);
+  font-family:var(--font-mono);font-size:11px;color:var(--muted);}
+.mini-node.hi{border-color:var(--amber);color:var(--amber);box-shadow:0 0 16px rgba(240,168,48,.4);}
+/* mock: reasoning panel */
+.code{font-family:var(--font-mono);font-size:12.5px;line-height:1.7;color:var(--text-2);}
+.code .k{color:var(--teal);}.code .v{color:var(--amber);}.code .c{color:var(--muted);}
+/* mock: strategy cards */
+.strat{border:1px solid var(--line);border-radius:7px;padding:10px 12px;font-family:var(--font-cjk);font-size:14px;color:var(--text-2);}
+.strat .h{display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase;margin-bottom:4px;}
+.strat.sel{border-color:var(--teal);background:var(--teal-dim);}
+.strat.sel .h{color:var(--teal);}
+.strat .ttl{color:var(--text);font-weight:500;}
+/* mock: explorer tx */
+.tx{font-family:var(--font-mono);font-size:12.5px;line-height:1.9;color:var(--text-2);}
+.tx .ok{color:var(--teal);}.tx .hash{color:var(--text);}
+.delta{margin-top:8px;font-family:var(--font-cjk);font-size:14px;color:var(--text-2);}
+.delta b{color:var(--teal);}
+
+/* ===========================================
+   S4 — architecture three layers
+   =========================================== */
+.callback{font-family:var(--font-cjk);font-weight:300;font-size:25px;color:var(--text-2);font-style:italic;
+  border-left:2px solid var(--teal);padding-left:22px;margin-bottom:30px;max-width:1300px;}
+.callback b{color:var(--text);font-style:normal;font-weight:500;}
+.layers{display:flex;flex-direction:column;gap:14px;}
+.layer{display:grid;grid-template-columns:280px 1fr 300px;align-items:center;gap:28px;
+  background:linear-gradient(90deg,var(--panel),var(--panel-2));border:1px solid var(--line);
+  border-radius:12px;padding:24px 32px;position:relative;}
+.layer .ln{border-left:3px solid var(--teal);padding-left:18px;}
+.layer .ln .en{font-family:var(--font-mono);font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);}
+.layer .ln .zh{font-size:30px;font-weight:700;margin-top:4px;}
+.layer .ds{font-family:var(--font-cjk);font-weight:300;font-size:20px;color:var(--text-2);line-height:1.5;}
+.layer .ds b{color:var(--text);font-weight:500;}
+.layer .tags{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;}
+.tag{font-family:var(--font-mono);font-size:13px;color:var(--text-2);border:1px solid var(--line);
+  background:rgba(255,255,255,.02);border-radius:6px;padding:6px 12px;letter-spacing:.04em;}
+.tag.lat{color:var(--teal);border-color:rgba(52,211,192,.4);background:var(--teal-dim);}
+.down{display:flex;justify-content:center;color:var(--muted);font-size:20px;line-height:0;height:2px;margin:-2px 0;}
+.eng{margin-top:26px;display:flex;align-items:center;gap:18px;
+  font-family:var(--font-mono);font-size:18px;color:var(--text);letter-spacing:.02em;
+  background:var(--teal-dim);border:1px solid rgba(52,211,192,.35);border-radius:10px;padding:16px 24px;}
+.eng .k{color:var(--teal);font-weight:700;letter-spacing:.16em;text-transform:uppercase;font-size:14px;}
+
+/* ===========================================
+   S5 — agent not dashboard
+   =========================================== */
+.contrast{display:flex;gap:0;align-items:center;margin-bottom:34px;font-family:var(--font-mono);
+  font-size:18px;letter-spacing:.08em;text-transform:uppercase;}
+.contrast .a{color:var(--muted);}
+.contrast .b{color:var(--teal);}
+.contrast .x{color:var(--muted);margin:0 22px;font-size:22px;}
+.pillars{display:grid;grid-template-columns:repeat(2,1fr);gap:22px;flex:1;}
+.pillar{background:linear-gradient(180deg,var(--panel),var(--panel-2));border:1px solid var(--line);
+  border-radius:12px;padding:28px 32px;display:flex;flex-direction:column;}
+.pillar.key{border-color:rgba(240,168,48,.5);box-shadow:0 0 34px rgba(240,168,48,.1);}
+.pillar .pt{display:flex;align-items:center;gap:14px;font-size:27px;font-weight:700;}
+.pillar .pt .badge{font-family:var(--font-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--teal);border:1px solid var(--line);border-radius:5px;padding:4px 9px;}
+.pillar.key .pt .badge{color:var(--amber);border-color:rgba(240,168,48,.5);}
+.pillar .pd{margin-top:14px;font-family:var(--font-cjk);font-weight:300;font-size:20px;color:var(--text-2);line-height:1.55;}
+.pillar .pd b{color:var(--text);font-weight:500;}
+.pillar .pd em{color:var(--amber);font-style:normal;}
+
+/* ===========================================
+   S6 — roadmap timeline
+   =========================================== */
+.evo{display:flex;align-items:center;gap:16px;margin-bottom:8px;font-family:var(--font-mono);
+  font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);}
+.evo .now{color:var(--text-2);}.evo .next{color:var(--teal);}
+.rail{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:34px;flex:1;align-items:center;margin-top:14px;}
+.rail::before{content:"";position:absolute;left:3%;right:3%;top:46px;height:2px;
+  background:linear-gradient(90deg,var(--line),var(--teal));}
+.ms{position:relative;background:linear-gradient(180deg,var(--panel),var(--panel-2));border:1px solid var(--line);
+  border-radius:12px;padding:30px 30px 34px;margin-top:64px;}
+.ms .dot{position:absolute;top:-78px;left:34px;width:18px;height:18px;border-radius:50%;
+  background:var(--teal);box-shadow:0 0 0 6px rgba(52,211,192,.16),0 0 22px var(--teal);}
+.ms .ph{font-family:var(--font-mono);font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);}
+.ms .t{font-size:30px;font-weight:700;margin:12px 0 12px;line-height:1.12;}
+.ms .d{font-family:var(--font-cjk);font-weight:300;font-size:20px;color:var(--text-2);line-height:1.55;}
+.ms .d b{color:var(--text);font-weight:500;}
+
+/* ===========================================
+   S7 — team & ask (closing)
+   =========================================== */
+.close-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:60px;flex:1;align-items:center;}
+.close h2{font-size:72px;line-height:1.04;}
+.close .g{color:var(--teal);}
+.close .sub{margin-top:26px;font-family:var(--font-cjk);font-weight:300;font-size:24px;color:var(--text-2);line-height:1.6;max-width:none;white-space:nowrap;}
+.close .sub b{color:var(--text);font-weight:500;}
+.cred{margin-top:40px;display:flex;flex-direction:column;gap:16px;}
+.cred .row{display:flex;align-items:center;gap:16px;font-family:var(--font-mono);font-size:19px;color:var(--text);}
+.cred .row .k{color:var(--muted);font-size:13px;letter-spacing:.16em;text-transform:uppercase;width:120px;flex:none;}
+.cred .row a{color:var(--teal);text-decoration:none;border-bottom:1px solid rgba(52,211,192,.4);}
+.close-graph{position:relative;height:560px;}
+
+/* ===========================================
+   DECK CHROME — page counter + edit toggle
+   =========================================== */
+.pager{position:fixed;right:30px;bottom:24px;z-index:1000;font-family:var(--font-mono);
+  font-size:14px;letter-spacing:.16em;color:var(--muted);}
+.pager b{color:var(--teal);}
+.progress{position:fixed;left:0;top:0;height:3px;background:linear-gradient(90deg,var(--teal),var(--teal-soft));
+  z-index:1000;transition:width .4s var(--ease);box-shadow:0 0 14px var(--teal);}
+.edit-hotzone{position:fixed;top:0;left:0;width:80px;height:80px;z-index:10000;cursor:pointer;}
+.edit-toggle{position:fixed;top:18px;left:18px;width:42px;height:42px;border-radius:8px;
+  background:var(--panel);border:1px solid var(--line);color:var(--teal);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;
+  transition:opacity .3s ease;z-index:10001;}
+.edit-toggle.show,.edit-toggle.active{opacity:1;pointer-events:auto;}
+.edit-toggle.active{background:var(--teal);color:#04070a;}
+[contenteditable="true"]{outline:1px dashed rgba(52,211,192,.6);outline-offset:4px;border-radius:3px;}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+  <!-- ============================================================
+       SLIDE 1 — When Contagion Hits: Minutes to React
+       ============================================================ -->
+  <section class="slide s1 active">
+    <div class="pad">
+      <header class="bar reveal" style="--d:.05s">
+        <span class="brand">Position <i>Guardian</i></span>
+        <span class="sec">01 / <b>Contagion</b></span>
+      </header>
+      <div class="s1-grid">
+        <!-- left: headline + anchor + pains -->
+        <div>
+          <div class="telem crit reveal" style="--d:.1s"><span class="led"></span>When Contagion Hits · 传染来袭</div>
+          <h1 class="reveal" style="--d:.18s">Minutes to<br><span class="g">React.</span></h1>
+          <div class="anchor reveal" style="--d:.3s">
+            <div class="big">2026.04 KelpDAO 跨链桥漏洞 <b>$292M</b> 蔓延至 AAVE，被 Standard Chartered 称为 “bank run” — 48h 内 DeFi TVL 蒸发约 <em>$13B</em>。</div>
+            <div class="src">Source · CoinDesk, 2026-04</div>
+          </div>
+          <div class="pains">
+            <div class="pain reveal" style="--d:.42s"><span class="ix">01</span><div>仓位散落 <b>AAVE / Curve / Uniswap</b> — 事件来袭，只有几分钟。</div></div>
+            <div class="pain reveal" style="--d:.5s"><span class="ix">02</span><div>不知道<b>哪些仓位受冲击</b>、<b>该做什么</b>。</div></div>
+            <div class="pain reveal" style="--d:.58s"><span class="ix">03</span><div>手动跨协议拆仓慢且易错 → <b>错过窗口 → 清算 / 损失</b>。</div></div>
+          </div>
+        </div>
+        <!-- right: contagion graph + countdown -->
+        <div class="reveal" style="--d:.35s">
+          <div class="graph-wrap">
+            <div class="clock" style="right:0;top:6px;">⟢ T-minus &nbsp;00:04:58</div>
+            <svg viewBox="0 0 760 720" preserveAspectRatio="xMidYMid meet" style="width:100%;height:660px;">
+              <defs><linearGradient id="fg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#e8503a"/><stop offset="1" stop-color="#f0a830"/></linearGradient></defs>
+              <path class="flow live" d="M150,140 C 320,210 330,320 430,380"/>
+              <path class="flow live" d="M430,380 C 540,440 560,560 470,640"/>
+              <path class="flow" d="M430,380 C 300,460 270,580 350,660"/>
+            </svg>
+            <div class="node src"  style="left:20%;top:19%"><div class="ring">BRIDGE</div><div class="cap">exploit · source</div></div>
+            <div class="node hit"  style="left:57%;top:53%"><div class="ring">LST</div><div class="cap">depeg ~15%</div></div>
+            <div class="node hit"  style="left:62%;top:89%"><div class="ring">AAVE</div><div class="cap">bank run</div></div>
+            <div class="node"      style="left:46%;top:91%"><div class="ring">CRV</div><div class="cap">at risk</div></div>
+          </div>
+        </div>
+      </div>
+      <footer class="foot reveal" style="--d:.7s">
+        <span>AI Agent × Blockchain</span>
+        <span class="mm">Predict <span>→</span> Brief <span>→</span> Execute</span>
+        <span>Ethereum Mainnet</span>
+      </footer>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 2 — Solution: Position Guardian
+       ============================================================ -->
+  <section class="slide">
+    <div class="pad">
+      <header class="bar"><span class="brand">Position <i>Guardian</i></span><span class="sec">02 / <b>Solution</b></span></header>
+      <div class="body">
+        <div class="telem reveal" style="--d:.05s"><span class="led"></span>Solution · 解决方案</div>
+        <div class="oneliner reveal" style="--d:.14s">DeFi 用户的<span class="g">个性化风险预警</span> + <span class="g">一键链上避险</span> AI Agent。</div>
+        <!-- 3-step pipeline -->
+        <div class="pipe">
+          <div class="step reveal" style="--d:.26s">
+            <div class="no">01 · OFFLINE</div>
+            <div class="t">连钱包 → 预生成</div>
+            <div class="d">Agent 为每个仓位 × 每类事件预生成避险<b>策略矩阵</b>，结果缓存。</div>
+          </div>
+          <div class="arrow reveal" style="--d:.32s">→</div>
+          <div class="step reveal" style="--d:.38s">
+            <div class="no">02 · SIGNAL</div>
+            <div class="t">事件触发 → 5 秒</div>
+            <div class="d">个性化简报 + <b>3 套策略</b>（稳健 → 激进），即时呈现。</div>
+          </div>
+          <div class="arrow reveal" style="--d:.44s">→</div>
+          <div class="step reveal" style="--d:.5s">
+            <div class="no">03 · EXECUTE</div>
+            <div class="t">一键签名上链</div>
+            <div class="d">选定策略 → 构造交易 → 用户签名 → <b>真实交易上链</b>。</div>
+          </div>
+        </div>
+        <!-- core paradigm -->
+        <div class="paradigm reveal" style="--d:.6s">
+          <span class="lbl">Core paradigm</span>
+          <span class="chip"><b>LLM</b> 规划</span>
+          <span class="chip"><b>代码</b> 执行</span>
+          <span class="chip"><b>链上动作</b> 即证据</span>
+        </div>
+      </div>
+      <footer class="foot reveal" style="--d:.7s">
+        <span>连钱包 → 预生成 → 触发 → 一键执行</span>
+        <span class="mm">Predict <span>→</span> Brief <span>→</span> Execute</span>
+        <span>AI Agent × Blockchain</span>
+      </footer>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 3 — Demo: Golden Path (anchor slide)
+       Mock UI windows. To use real screenshots, replace each
+       <div class="mock">…</div> with <img class="shot" src="assets/demo-N.png">.
+       ============================================================ -->
+  <section class="slide">
+    <div class="pad">
+      <header class="bar"><span class="brand">Position <i>Guardian</i></span><span class="sec">03 / <b>Demo · Golden Path</b></span></header>
+      <div class="telem warn reveal" style="--d:.05s;margin-bottom:18px"><span class="led"></span>Live demo first</div>
+      <div class="filmstrip">
+
+        <!-- Frame 1: 资产拓扑高亮 + 红色简报 -->
+        <div class="frame reveal" style="--d:.16s">
+          <div class="win">
+            <div class="tt"><span class="dot r"></span><span class="dot a"></span><span class="dot g"></span><span class="name">positions / topology</span></div>
+            <img class="shot" src="assets/demo-1-topology.png" alt="资产拓扑：AAVE V3 受影响仓位高亮 + 红色风险简报">
+          </div>
+          <div class="cap"><span class="n">01</span>连钱包 → 受影响仓位点亮 + 红色个性化简报</div>
+        </div>
+
+        <!-- Frame 2: AI 推理过程 -->
+        <div class="frame reveal" style="--d:.26s">
+          <div class="win">
+            <div class="tt"><span class="dot r"></span><span class="dot a"></span><span class="dot g"></span><span class="name">agent / reasoning</span></div>
+            <img class="shot" src="assets/demo-2-reasoning.png" alt="AI 推理过程：model / tokens / SYSTEM PROMPT / TOOL_USE 原始输出">
+          </div>
+          <div class="cap"><span class="n">02</span>AI 推理过程：model / token / tool_use 原始输出</div>
+        </div>
+
+        <!-- Frame 3: 三套避险策略 -->
+        <div class="frame reveal" style="--d:.36s">
+          <div class="win">
+            <div class="tt"><span class="dot r"></span><span class="dot a"></span><span class="dot g"></span><span class="name">strategies / 3</span></div>
+            <img class="shot" src="assets/demo-3-strategies.png" alt="三套避险策略：rank-1 稳健 / rank-2 中度 / rank-3 激进 + 执行步骤">
+          </div>
+          <div class="cap"><span class="n">03</span>3 套策略（稳健→激进）→ 选 rank-1 → 签名前预演</div>
+        </div>
+
+        <!-- Frame 4: MetaMask 真签上链 -->
+        <div class="frame reveal" style="--d:.46s">
+          <div class="win">
+            <div class="tt"><span class="dot r"></span><span class="dot a"></span><span class="dot g"></span><span class="name">wallet / sign</span></div>
+            <img class="shot" src="assets/demo-4-execute.png" alt="MetaMask 逐笔签名：用户对每一步避险交易显式授权上链">
+          </div>
+          <div class="cap"><span class="n">04</span>预演通过 → MetaMask 逐笔签名 → 真实上链</div>
+        </div>
+      </div>
+      <footer class="foot reveal" style="--d:.6s">
+        <span>Tenderly Virtual Testnet · Fork Mainnet</span>
+        <span class="mm">Predict → Brief <span>→ Execute</span></span>
+        <span>逐笔签名 · 非托管</span>
+      </footer>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 4 — Architecture: Three Layers
+       ============================================================ -->
+  <section class="slide">
+    <div class="pad">
+      <header class="bar"><span class="brand">Position <i>Guardian</i></span><span class="sec">04 / <b>Architecture</b></span></header>
+      <div class="body">
+        <div class="callback reveal" style="--d:.05s">你刚看到 <b>5 秒出策略 + 一笔真实上链</b> —— 背后是三层。</div>
+        <div class="layers">
+          <div class="layer reveal" style="--d:.16s">
+            <div class="ln"><div class="en">Offline · LLM Planning</div><div class="zh">离线层</div></div>
+            <div class="ds">连钱包即调 Claude <b>预生成策略矩阵</b>，缓存到 SQLite。</div>
+            <div class="tags"><span class="tag">Claude API</span><span class="tag">SQLite</span><span class="tag lat">演示零延迟</span></div>
+          </div>
+          <div class="down reveal" style="--d:.22s">↓</div>
+          <div class="layer reveal" style="--d:.28s">
+            <div class="ln"><div class="en">Signal · Event Trigger</div><div class="zh">信号层</div></div>
+            <div class="ds">事件触发 → <b>匹配缓存策略</b> → 推送前端。</div>
+            <div class="tags"><span class="tag">RiskEvent ×5</span><span class="tag lat">&lt; 50 ms</span></div>
+          </div>
+          <div class="down reveal" style="--d:.34s">↓</div>
+          <div class="layer reveal" style="--d:.4s">
+            <div class="ln"><div class="en">Execute · On-chain Agency</div><div class="zh">执行层</div></div>
+            <div class="ds">策略 → calldata → <b>Tenderly 模拟</b> → 用户签名。</div>
+            <div class="tags"><span class="tag">viem</span><span class="tag">Tenderly</span><span class="tag lat">真实上链</span></div>
+          </div>
+        </div>
+        <div class="eng reveal" style="--d:.52s"><span class="k">Key engineering</span> LLM 给百分比 (<span style="color:var(--teal)">amount_pct</span>)，代码算绝对值 — 绝不让 LLM 计算金额。</div>
+      </div>
+      <footer class="foot reveal" style="--d:.62s">
+        <span>Next.js · TypeScript · zod</span>
+        <span class="mm">Predict <span>→</span> Brief <span>→</span> Execute</span>
+        <span>手写 agent loop · 无 LangChain</span>
+      </footer>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 5 — Why It's an Agent, Not a Dashboard
+       ============================================================ -->
+  <section class="slide">
+    <div class="pad">
+      <header class="bar"><span class="brand">Position <i>Guardian</i></span><span class="sec">05 / <b>Agent ≠ Dashboard</b></span></header>
+      <div class="body">
+        <div class="contrast reveal" style="--d:.05s"><span class="a">Dashboard · 只是看</span><span class="x">→</span><span class="b">Agent · 会动手</span></div>
+        <div class="pillars">
+          <div class="pillar reveal" style="--d:.16s">
+            <div class="pt">Agency<span class="badge">on-chain</span></div>
+            <div class="pd"><b>真实链上交易</b> = 会动手，不只是看板。链上动作即证据。</div>
+          </div>
+          <div class="pillar reveal" style="--d:.26s">
+            <div class="pt">判断深度<span class="badge">judgment</span></div>
+            <div class="pd">同是 wstETH：脱锚 → <b>等修复 / 限价</b>；slashing → <b>不可逆强制减仓</b>。策略路径不同。</div>
+          </div>
+          <div class="pillar key reveal" style="--d:.36s">
+            <div class="pt">安全 · 透明<span class="badge">guard</span></div>
+            <div class="pd">签名前 Tenderly 模拟，发现会 revert 的危险路径<em>主动拒签</em>（如 wstETH→USDC 无直连池）。</div>
+          </div>
+          <div class="pillar reveal" style="--d:.46s">
+            <div class="pt">工程<span class="badge">discipline</span></div>
+            <div class="pd">手写 agent loop · zod 全边界校验 · <b>绝不代签</b>。</div>
+          </div>
+        </div>
+      </div>
+      <footer class="foot reveal" style="--d:.58s">
+        <span>承载 Special Award</span>
+        <span class="mm">Security / Risk Agent <span>·</span> AI for Transparency</span>
+        <span>非托管 · 用户签名</span>
+      </footer>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 6 — Roadmap
+       ============================================================ -->
+  <section class="slide">
+    <div class="pad">
+      <header class="bar"><span class="brand">Position <i>Guardian</i></span><span class="sec">06 / <b>Roadmap</b></span></header>
+      <div class="body">
+        <div class="evo reveal" style="--d:.05s"><span class="now">Demo 版</span> ——————→ <span class="next">生产版</span></div>
+        <div class="rail">
+          <div class="ms reveal" style="--d:.2s">
+            <span class="dot"></span>
+            <div class="ph">Phase 1 · Realtime</div>
+            <div class="t">生产级事件订阅</div>
+            <div class="d"><b>实时数据流</b>替代手动触发，事件自动推送。</div>
+          </div>
+          <div class="ms reveal" style="--d:.34s">
+            <span class="dot"></span>
+            <div class="ph">Phase 2 · Cross-chain</div>
+            <div class="t">多链 + 传染建模</div>
+            <div class="d">跨协议<b>风险传染建模</b> — 呼应开场 KelpDAO 事件。</div>
+          </div>
+          <div class="ms reveal" style="--d:.48s">
+            <span class="dot"></span>
+            <div class="ph">Phase 3 · EIP-7702</div>
+            <div class="t">单签原子执行</div>
+            <div class="d">多步避险塌缩成<b>一笔、一次签名、全或全无</b> — 兼顾 UX 与非托管。</div>
+          </div>
+        </div>
+      </div>
+      <footer class="foot reveal" style="--d:.6s">
+        <span>Ethereum Mainnet → Multi-chain</span>
+        <span class="mm">Predict <span>→</span> Brief <span>→</span> Execute</span>
+        <span>72h Hackathon Build</span>
+      </footer>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SLIDE 7 — Team & Ask (closing)
+       ============================================================ -->
+  <section class="slide">
+    <div class="pad">
+      <header class="bar"><span class="brand">Position <i>Guardian</i></span><span class="sec">07 / <b>Team &amp; Ask</b></span></header>
+      <div class="close-grid close">
+        <div>
+          <div class="telem reveal" style="--d:.05s"><span class="led"></span>One builder · 72 hours</div>
+          <h2 class="reveal" style="--d:.14s">端到端可演示的<br><span class="g">Risk Agent</span>。</h2>
+          <div class="sub reveal" style="--d:.26s"><b>Web2~3 风控背景</b> → 风险事件库 / HF 安全 / 策略分档的专业可信度。</div>
+          <div class="cred">
+            <div class="row reveal" style="--d:.38s"><span class="k">Builder</span><span>Lyu Huiyang</span></div>
+            <div class="row reveal" style="--d:.46s"><span class="k">GitHub</span><a href="https://github.com/lyu-huiyang" target="_blank" rel="noopener">github.com/lyu-huiyang</a></div>
+            <div class="row reveal" style="--d:.54s"><span class="k">Stack</span><span>Next.js · viem · Claude · Tenderly</span></div>
+          </div>
+        </div>
+        <div class="close-graph reveal" style="--d:.4s">
+          <div class="graph-wrap">
+            <svg viewBox="0 0 600 560" preserveAspectRatio="xMidYMid meet" style="width:100%;height:520px;">
+              <path class="flow live" d="M120,120 C 260,180 270,280 360,330"/>
+              <path class="flow live" d="M360,330 C 440,380 450,470 380,520"/>
+            </svg>
+            <div class="node src"  style="left:20%;top:21%"><div class="ring">RISK</div><div class="cap">event</div></div>
+            <div class="node hit"  style="left:60%;top:59%"><div class="ring">PLAN</div><div class="cap">3 strategies</div></div>
+            <div class="node safe" style="left:64%;top:93%"><div class="ring">SAFE</div><div class="cap">on-chain · done</div></div>
+          </div>
+        </div>
+      </div>
+      <footer class="foot reveal" style="--d:.66s">
+        <span>预警不止于看见 — 更要替你动手避险。</span>
+        <span class="mm">Predict <span>→</span> Brief <span>→</span> Execute</span>
+        <span>github.com/lyu-huiyang</span>
+      </footer>
+    </div>
+  </section>
+
+</main>
+</div>
+
+<!-- deck chrome -->
+<div class="pager" id="pager"><b>01</b> / 07</div>
+<div class="edit-hotzone" id="editHotzone"></div>
+<button class="edit-toggle" id="editToggle" title="编辑模式 (E)" aria-label="Toggle edit mode">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+</button>
+
+<script>
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   Fixed 16:9 stage scaling + keyboard/touch/wheel nav.
+   =========================================== */
+class SlidePresentation{
+  constructor(){
+    this.slides=[...document.querySelectorAll('.slide')];
+    this.stage=document.getElementById('deckStage');
+    this.pager=document.getElementById('pager');
+    this.progress=document.getElementById('progress');
+    this.i=0;
+    this.scale();addEventListener('resize',()=>this.scale());
+    this.nav();this.show(0);
+  }
+  scale(){
+    const f=Math.min(innerWidth/1920,innerHeight/1080);
+    const x=(innerWidth-1920*f)/2, y=(innerHeight-1080*f)/2;
+    this.stage.style.transform=`translate(${x}px,${y}px) scale(${f})`;
+  }
+  show(n){
+    this.i=Math.max(0,Math.min(n,this.slides.length-1));
+    this.slides.forEach((s,k)=>{const on=k===this.i;s.classList.toggle('active',on);s.classList.toggle('visible',on);});
+    const p=String(this.i+1).padStart(2,'0');
+    this.pager.innerHTML=`<b>${p}</b> / ${String(this.slides.length).padStart(2,'0')}`;
+    this.progress.style.width=((this.i+1)/this.slides.length*100)+'%';
+  }
+  next(){this.show(this.i+1);} prev(){this.show(this.i-1);}
+  nav(){
+    addEventListener('keydown',e=>{
+      if(e.target.getAttribute&&e.target.getAttribute('contenteditable')==='true')return;
+      if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();this.next();}
+      else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();this.prev();}
+      else if(e.key==='Home'){this.show(0);} else if(e.key==='End'){this.show(this.slides.length-1);}
+    });
+    // touch
+    let sx=0,sy=0;
+    addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY;},{passive:true});
+    addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;
+      if(Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>48){dx<0?this.next():this.prev();}},{passive:true});
+    // wheel (throttled)
+    let lock=false;
+    addEventListener('wheel',e=>{if(lock)return;if(Math.abs(e.deltaY)<24)return;lock=true;
+      e.deltaY>0?this.next():this.prev();setTimeout(()=>lock=false,700);},{passive:true});
+  }
+}
+const deck=new SlidePresentation();
+
+/* ===========================================
+   INLINE EDITING — hover top-left or press E
+   Saves edited text to localStorage.
+   =========================================== */
+const editor={
+  isActive:false,
+  toggle(){
+    this.isActive=!this.isActive;
+    document.getElementById('editToggle').classList.toggle('active',this.isActive);
+    document.querySelectorAll('h1,h2,.lead,.oneliner,.cap,.pain div,.step .t,.step .d,.ms .t,.ms .d,.pillar .pd,.layer .ds,.anchor .big,.close .sub,.callback,.eng').forEach(el=>{
+      el.setAttribute('contenteditable',this.isActive?'true':'false');
+    });
+    if(!this.isActive)this.save();
+  },
+  save(){const data={};document.querySelectorAll('[contenteditable]').forEach((el,k)=>data[k]=el.innerHTML);
+    try{localStorage.setItem('pg-deck-edits',JSON.stringify(data));}catch(e){}}
+};
+const hz=document.getElementById('editHotzone'),tg=document.getElementById('editToggle');let ht=null;
+hz.addEventListener('mouseenter',()=>{clearTimeout(ht);tg.classList.add('show');});
+hz.addEventListener('mouseleave',()=>{ht=setTimeout(()=>{if(!editor.isActive)tg.classList.remove('show');},400);});
+tg.addEventListener('mouseenter',()=>clearTimeout(ht));
+tg.addEventListener('mouseleave',()=>{ht=setTimeout(()=>{if(!editor.isActive)tg.classList.remove('show');},400);});
+tg.addEventListener('click',()=>editor.toggle());
+hz.addEventListener('click',()=>editor.toggle());
+addEventListener('keydown',e=>{if((e.key==='e'||e.key==='E')&&e.target.getAttribute('contenteditable')!=='true'){editor.toggle();}
+  if((e.ctrlKey||e.metaKey)&&e.key==='s'&&editor.isActive){e.preventDefault();editor.save();}});
+</script>
+</body>
+</html>
