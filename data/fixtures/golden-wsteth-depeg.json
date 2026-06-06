@@ -84,7 +84,7 @@
         {
           "step": 4,
           "action": "swap",
-          "protocol": "curve",
+          "protocol": "uniswap_v3",
           "position_id": "pos_001",
           "params": {
             "from_token": "wstETH",
@@ -142,7 +142,7 @@
         {
           "step": 4,
           "action": "swap",
-          "protocol": "curve",
+          "protocol": "uniswap_v3",
           "position_id": "pos_001",
           "params": {
             "from_token": "wstETH",
@@ -155,7 +155,7 @@
         {
           "step": 5,
           "action": "swap",
-          "protocol": "curve",
+          "protocol": "uniswap_v3",
           "position_id": "pos_002",
           "params": {
             "from_token": "stETH",
