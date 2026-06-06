@@ -809,6 +809,7 @@
   实例：某档策略含 `wstETH→USDC` 直连 swap，**签名前 Tenderly 真实模拟发现第 5 步会 revert → 标红并禁用签名**，绝不让注定失败的交易上链。
   讲法：LLM 负责规划、代码负责执行、**链上模拟做守门**；Agent 不盲目执行、会拒绝危险路径——这是有意识的安全设计（非 bug）。技术根因（备答辩）：执行层只做单跳 `exactInputSingle`，无直连池的币对（wstETH/stETH→USDC）会 revert，生产可上多跳路由（wstETH→WETH→USDC）/聚合器。
 - 呼应 D-006（模拟非阻塞兜底）+ 主赛道 "AI Agent × Blockchain" 范式（规划/执行/证据三分离）。
+- **Telegram 实时推送（已实现，演示增强）**：触发事件→手机收到"风险预警"、执行成功→收到"避险确认（含 Explorer 链接）"。证明系统**具备真实通知通道**，把 Slide 6"生产级事件订阅"roadmap 变成**现场可见**。技术：服务端 Bot API（`lib/notify/telegram.ts` + `app/api/notify/telegram/route.ts`），前端 fire-and-forget（`lib/notify/fireTelegram.ts`）；**旁路、失败静默、不阻断核心路径**（合 D-007 红线），env 缺失即 no-op。新增 env `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID`（服务端 only）。
 - **未来规划页：EIP-7702 单签原子执行**。当前重档策略（rank-2/3）需逐笔签名（8 笔），因 EOA 每笔独立签+上链（D-005 选逐笔=非托管/每步显式授权的信任卖点）。生产版用 **EIP-7702**（Pectra，2025-05 主网已激活）把 EOA 临时委托给 batcher 合约 → 多步避险塌缩成**一笔 tx、一次签名、原子执行**（钱包仍是原 EOA、不换地址）；好处不止少点几次，更是**原子性**（全成功或全回滚，避免现在"前 4 步已上链、第 5 步失败"的部分执行）。备选 ERC-4337 智能账户 / 自写 executor 合约（更重）。本次 demo 不做（72h 范围），仅作 roadmap。
 
 **完成标准**：

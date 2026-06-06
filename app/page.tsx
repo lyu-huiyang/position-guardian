@@ -7,6 +7,7 @@ import { PositionsDashboard } from '@/components/PositionsDashboard';
 import { AssetTopology } from '@/components/AssetTopology';
 import { AgentReasoningProgress } from '@/components/AgentReasoningProgress';
 import { EventTriggerPanel } from '@/components/EventTriggerPanel';
+import { fireTelegram } from '@/lib/notify/fireTelegram';
 import { RiskBriefBanner } from '@/components/RiskBriefBanner';
 import { StrategyMatrixView } from '@/components/StrategyMatrixView';
 import { WalletEmptyState } from '@/components/WalletEmptyState';
@@ -122,6 +123,14 @@ export default function Page() {
                         generatedAt: result.generatedAt,
                       });
                       setAnalyzing(true);
+                      // Fire-and-forget Telegram risk alert (side channel, fail-silent).
+                      fireTelegram({
+                        kind: 'alert',
+                        eventName: event.name,
+                        severity: result.entry.severity,
+                        exposureUsd: result.entry.total_exposure_usd,
+                        brief: result.entry.human_readable_brief,
+                      });
                     }}
                   />
                 )}

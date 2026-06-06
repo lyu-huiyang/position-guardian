@@ -20,6 +20,7 @@ import { RANK_META } from '@/lib/labels';
 import { useSimulateStrategy } from '@/lib/hooks/useSimulateStrategy';
 import { useExecuteStrategy, type ExecStepStatus } from '@/lib/hooks/useExecuteStrategy';
 import { useRecordExecution } from '@/lib/hooks/useRecordExecution';
+import { fireTelegram } from '@/lib/notify/fireTelegram';
 import type { Strategy, RiskEventId, StrategyAction } from '@/lib/types';
 import type { TransactionRequest } from '@/lib/chain/actions/types';
 
@@ -76,6 +77,18 @@ export function ExecuteDialog({
     if (result.status === 'success') {
       // On-chain balances changed → refresh the positions dashboard.
       queryClient.invalidateQueries({ queryKey: ['positions'] });
+      // Fire-and-forget Telegram hedge-confirmation (side channel, fail-silent).
+      const firstTxHash = result.txHashes[0];
+      if (firstTxHash) {
+        fireTelegram({
+          kind: 'confirm',
+          strategyName: strategy.name,
+          rank: strategy.rank,
+          txCount: result.txHashes.length,
+          firstTxHash,
+          explorerUrl: explorerTxUrl(firstTxHash) ?? '',
+        });
+      }
     }
   };
 
