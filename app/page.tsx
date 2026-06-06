@@ -1,14 +1,23 @@
 'use client';
 
+import { useState } from 'react';
 import { useAccount } from 'wagmi';
 import { AppHeader } from '@/components/AppHeader';
 import { PositionsDashboard } from '@/components/PositionsDashboard';
-import { EventPanelPlaceholder } from '@/components/EventPanelPlaceholder';
+import { EventTriggerPanel } from '@/components/EventTriggerPanel';
+import { RiskBriefBanner } from '@/components/RiskBriefBanner';
+import { StrategyMatrixView } from '@/components/StrategyMatrixView';
 import { WalletEmptyState } from '@/components/WalletEmptyState';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { usePositions } from '@/lib/hooks/usePositions';
+import type { RiskEventDef, StrategyMatrixEntry } from '@/lib/types';
+
+interface ActiveEvent {
+  event: RiskEventDef;
+  entry: StrategyMatrixEntry;
+}
 
 function LoadingSkeleton() {
   return (
@@ -42,29 +51,46 @@ function LoadingSkeleton() {
 export default function Page() {
   const { address, isConnected } = useAccount();
   const { data, error, isLoading } = usePositions(address);
+  const [active, setActive] = useState<ActiveEvent | null>(null);
 
   return (
     <div className="min-h-screen">
       <AppHeader />
-      <main className="mx-auto max-w-6xl px-6 py-6">
+      <main className="mx-auto max-w-6xl space-y-6 px-6 py-6">
         {!isConnected ? (
           <WalletEmptyState />
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-            <section>
-              {isLoading && <LoadingSkeleton />}
-              {error && (
-                <Alert variant="destructive">
-                  <AlertTitle>读取仓位失败</AlertTitle>
-                  <AlertDescription>{error.message}</AlertDescription>
-                </Alert>
-              )}
-              {data && <PositionsDashboard data={data} />}
-            </section>
-            <aside>
-              <EventPanelPlaceholder />
-            </aside>
-          </div>
+          <>
+            {active && (
+              <RiskBriefBanner
+                event={active.event}
+                entry={active.entry}
+                onReset={() => setActive(null)}
+              />
+            )}
+            <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+              <section className="space-y-6">
+                {active && <StrategyMatrixView entry={active.entry} />}
+                {isLoading && <LoadingSkeleton />}
+                {error && (
+                  <Alert variant="destructive">
+                    <AlertTitle>读取仓位失败</AlertTitle>
+                    <AlertDescription>{error.message}</AlertDescription>
+                  </Alert>
+                )}
+                {data && <PositionsDashboard data={data} />}
+              </section>
+              <aside>
+                {address && (
+                  <EventTriggerPanel
+                    wallet={address}
+                    activeEventId={active?.event.id}
+                    onTriggered={(event, entry) => setActive({ event, entry })}
+                  />
+                )}
+              </aside>
+            </div>
+          </>
         )}
       </main>
     </div>

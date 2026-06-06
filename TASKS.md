@@ -588,7 +588,7 @@
 
 ---
 
-### T3.2 - 风险事件触发面板 — [TODO]
+### T3.2 - 风险事件触发面板 — [DONE]
 
 **估时**：2 小时  
 **依赖**：T3.1, T2.3
@@ -601,13 +601,20 @@
 - 一个"重置"按钮（清除当前事件状态）
 
 **完成标准**：
-- [ ] 5 个事件按钮全部能触发
-- [ ] brief 文本可读、格式正常
-- [ ] 触发后页面布局切换到"响应模式"（策略卡片显示）
+- [x] 5 个事件按钮全部能触发（`EventTriggerPanel` 列 `useEvents` 5 事件，curl `/api/events` 返回 5 个；点击 → `useTriggerEvent`）
+- [x] brief 文本可读、格式正常（`RiskBriefBanner` 渲染 `human_readable_brief` + 敞口，截图确认）
+- [x] 触发后页面布局切换到"响应模式"（截图确认：banner + 三张策略卡 + 面板高亮）
 
 **输出物**：事件触发交互
 
 **实现笔记**：
+- 边界（选项 A）：T3.2 含**完整策略卡只读展示**，T3.3 只在卡上加"一键执行"。
+- Hooks：`lib/hooks/useEvents.ts`（useQuery GET `/api/events`，staleTime ∞）、`useTriggerEvent.ts`（useMutation POST trigger，404 "please prewarm first" 透出）。
+- 组件：`EventTriggerPanel`（右栏，取代已删的 `EventPanelPlaceholder`；5 事件按钮 + affected_tokens + 静态 `EVENT_SEVERITY_HINT` badge，active 高亮，触发中 loading，未预热提示用 CLI）、`RiskBriefBanner`（全宽红 banner：事件名 + 真实 severity + brief + 敞口 + 重置）、`StrategyMatrixView`（3 卡 `sm:grid-cols-3`）、`StrategyCard`（rank 色阶边 + 保值率大字 + rationale + gas/时间 + risk_warning + `<details>` 步骤折叠，只读无执行按钮）。
+- `lib/labels.ts` 追加 `actionLabel`/`SEVERITY_LABEL`/`SEVERITY_CLASS`/`EVENT_SEVERITY_HINT`/`RANK_META`。
+- `app/page.tsx`：加 `active` 状态；响应模式 = 顶部 banner + 左 StrategyMatrixView（仓位 dashboard 保留其后）+ 右面板高亮 + 重置清空。**删 `EventPanelPlaceholder.tsx`**（计划批准的高风险动作）。
+- **验证（0 块）**：`curl /api/events`（5）、trigger depeg 命中缓存（**200，40ms**，severity medium，3 策略）、非预热 404；临时 client 预览页自动触发 depeg，desktop+mobile 截图确认响应态（banner + 3 卡 + 面板），验证后删除。typecheck/lint/build 全绿。
+- 真实点击交互（连 MetaMask 点按钮）留现场/Chrome MCP；本任务用 API + 临时页覆盖。
 
 ---
 
@@ -812,7 +819,7 @@ Day 2 是最重的一天，建议 Day 1 提前结束（争取在第 22 小时完
 
 ## 当前状态
 
-**Day 1 + Day 2 完成 + T3.1 DONE — 🚩 Gate 2 通过。下一步：Day 3 / T3.2（事件触发面板）。**
+**Day 1 + Day 2 完成 + T3.1 / T3.2 DONE — 🚩 Gate 2 通过。下一步：Day 3 / T3.3（策略卡一键执行）。**
 
 - Gate 1 已验证：`pnpm testnet:setup` 建仓（~$500K）、`/api/positions/<wallet>` 返回仓位、`pnpm llm:test` 调通 LLM 拿合法 entry。
 - T2.1 已验证：`pnpm strategy:gen-test`（depeg+slashing 合法、区分达标）、`--force-retry`（重试链路 PASS）、黄金路径冻结 `data/fixtures/golden-wsteth-depeg.json`（D-004）。
