@@ -1,7 +1,13 @@
 import { StrategyCard } from './StrategyCard';
 import type { StrategyMatrixEntry } from '@/lib/types';
 
-export function StrategyMatrixView({ entry }: { entry: StrategyMatrixEntry }) {
+export function StrategyMatrixView({
+  entry,
+  wallet,
+}: {
+  entry: StrategyMatrixEntry;
+  wallet: string;
+}) {
   const strategies = [...entry.strategies].sort((a, b) => a.rank - b.rank);
   return (
     <section className="space-y-3">
@@ -11,7 +17,7 @@ export function StrategyMatrixView({ entry }: { entry: StrategyMatrixEntry }) {
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         {strategies.map((s) => (
-          <StrategyCard key={s.rank} strategy={s} />
+          <StrategyCard key={s.rank} strategy={s} wallet={wallet} eventId={entry.event_id} />
         ))}
       </div>
     </section>

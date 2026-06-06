@@ -68,5 +68,11 @@ export function useExecuteStrategy() {
     [publicClient, sendTransactionAsync]
   );
 
-  return { execute, steps, current, status, running: status === 'running' };
+  const reset = useCallback(() => {
+    setSteps([]);
+    setCurrent(-1);
+    setStatus('idle');
+  }, []);
+
+  return { execute, reset, steps, current, status, running: status === 'running' };
 }

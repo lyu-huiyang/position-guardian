@@ -27,3 +27,9 @@ export function tokenAmt(n: number): string {
 export function shortAddr(addr: string): string {
   return addr.length > 10 ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : addr;
 }
+
+/** Tenderly explorer link for a tx hash; '' when the public env is unset. */
+export function explorerTxUrl(hash: string): string {
+  const base = process.env.NEXT_PUBLIC_TENDERLY_EXPLORER_URL;
+  return base ? `${base}/tx/${hash}` : '';
+}

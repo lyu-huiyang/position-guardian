@@ -3,7 +3,8 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { usd, pct } from '@/lib/format';
 import { protocolLabel, actionLabel, RANK_META } from '@/lib/labels';
-import type { Strategy, StrategyStep } from '@/lib/types';
+import { ExecuteDialog } from './ExecuteDialog';
+import type { Strategy, StrategyStep, RiskEventId } from '@/lib/types';
 
 type Params = StrategyStep['params'];
 
@@ -23,7 +24,15 @@ function tokenFlow(params: Params): string | null {
   return null;
 }
 
-export function StrategyCard({ strategy }: { strategy: Strategy }) {
+export function StrategyCard({
+  strategy,
+  wallet,
+  eventId,
+}: {
+  strategy: Strategy;
+  wallet: string;
+  eventId: RiskEventId;
+}) {
   const meta = RANK_META[strategy.rank] ?? RANK_META[1];
   return (
     <Card className={cn('flex flex-col border-l-4', meta.accent)}>
@@ -55,7 +64,7 @@ export function StrategyCard({ strategy }: { strategy: Strategy }) {
           </p>
         )}
 
-        <details className="mt-auto group">
+        <details className="group">
           <summary className="cursor-pointer list-none text-xs font-medium text-muted-foreground hover:text-foreground">
             执行步骤（{strategy.steps.length}）
             <span className="ml-1 inline-block transition-transform group-open:rotate-90">›</span>
@@ -83,6 +92,10 @@ export function StrategyCard({ strategy }: { strategy: Strategy }) {
             )}
           </ol>
         </details>
+
+        <div className="mt-auto pt-1">
+          <ExecuteDialog wallet={wallet} eventId={eventId} strategy={strategy} />
+        </div>
       </CardContent>
     </Card>
   );

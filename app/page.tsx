@@ -70,7 +70,7 @@ export default function Page() {
             )}
             <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
               <section className="space-y-6">
-                {active && <StrategyMatrixView entry={active.entry} />}
+                {active && address && <StrategyMatrixView entry={active.entry} wallet={address} />}
                 {isLoading && <LoadingSkeleton />}
                 {error && (
                   <Alert variant="destructive">

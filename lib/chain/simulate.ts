@@ -23,6 +23,7 @@ export interface SimulatedTx {
   label: string;
   action: string;
   to: Address;
+  data: string; // calldata hex — lets the frontend sign these exact txs (T3.3)
   value: string; // stringified bigint (API-serializable)
   gasUsed?: string;
 }
@@ -73,7 +74,13 @@ function gasUnitsToUsd(units: number): number {
 }
 
 function baseTxs(txs: TransactionRequest[]): SimulatedTx[] {
-  return txs.map((t) => ({ label: t.label, action: t.action, to: t.to, value: t.value.toString() }));
+  return txs.map((t) => ({
+    label: t.label,
+    action: t.action,
+    to: t.to,
+    data: t.data,
+    value: t.value.toString(),
+  }));
 }
 
 function estimated(txs: TransactionRequest[], strategy: Strategy): SimulationResult {
@@ -193,6 +200,7 @@ export async function simulateStrategyTxs(
     label: t.label,
     action: t.action,
     to: t.to,
+    data: t.data,
     value: t.value.toString(),
     gasUsed: String(toGasUnits(results[i].gasUsed)),
   }));

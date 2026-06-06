@@ -618,7 +618,7 @@
 
 ---
 
-### T3.3 - 策略卡片 + 一键执行 — [TODO]
+### T3.3 - 策略卡片 + 一键执行 — [DONE]
 
 **估时**：3 小时  
 **依赖**：T3.2, T2.6
@@ -637,16 +637,23 @@
 - 进度条：当前正在签第几步、tx hash、确认状态
 
 **完成标准**：
-- [ ] 3 张卡片视觉清晰，rank 1/2/3 有视觉区分（颜色 / icon）
-- [ ] 点"执行"能看到 Dialog 预演
-- [ ] 签名后能跳到下一笔，进度可视
-- [ ] 完成后能看到 Tenderly Explorer 链接
+- [x] 3 张卡片视觉清晰，rank 1/2/3 有视觉区分（T3.2 已做色阶边/badge）
+- [x] 点"执行"能看到 Dialog 预演（截图确认：来源/资产变化/gas/步骤/确认签名）
+- [x] 签名后能跳到下一笔，进度可视（`ExecuteDialog` 进度态 = steps 状态点 + hash；mock 完成态截图确认）
+- [x] 完成后能看到 Tenderly Explorer 链接（`explorerTxUrl` + `NEXT_PUBLIC_TENDERLY_EXPLORER_URL`，进度态每笔 hash↗ 外链）
 
 **输出物**：策略选择 + 执行交互
 
 **风险与备选**：MetaMask 在 demo 现场可能因网络问题卡住。备选：录制一段成功执行的视频，作为应急 fallback。
 
 **实现笔记**：
+- 边界（选项 A）：T3.2 已出完整只读策略卡；T3.3 只在卡底加"执行此方案" + 执行链路，不返工。
+- `lib/chain/simulate.ts`：`SimulatedTx` 加 `data`(calldata)，`baseTxs`/`simulatedTxs` 带上 → 前端一次拿到**预演 + 可签交易**（curl 实测 repay/removeLiq data 非空）。
+- 新增 env **`NEXT_PUBLIC_TENDERLY_EXPLORER_URL`**（= `TENDERLY_EXPLORER_URL`，.env.local + .env.example；高风险 env，计划已确认）；`lib/format.ts` 加 `explorerTxUrl`。
+- Hooks：`useSimulateStrategy`（useMutation POST simulate，**client 侧 zod 校验 SimulationResult**，不 import server-only simulate.ts 避免 Tenderly admin client 进 bundle）、`useRecordExecution`（best-effort 写历史）；`useExecuteStrategy` 加 `reset()`。
+- `ExecuteDialog`（核心）：打开→真实 simulate→**预演态**（来源 badge/资产变化 in-out/gas 估算标注/步骤；`data.ok===false` 禁签并红字）→ 确认→`useExecuteStrategy.execute(txs)` 逐笔签→**进度态**（状态点+hash↗）→ 完成→`record.mutate`。StrategyCard props 增 `wallet`/`eventId`，MatrixView/page 透传。
+- **验证（0 块）**：simulate curl 返回 txs.data；临时页真实点击"执行此方案"→预演 Dialog 截图（Tenderly 真实模拟、USDT 付出/WETH 收到、gas≈$25、2 步、确认签名）；进度/完成态 mock 截图。typecheck/lint/build/verify:schemas 全绿。
+- **真实"点击→MetaMask 签名→上链→Explorer"留 T3.6 现场**（wagmi 无法无头测；executePlan 核心已由 T2.6 命令行真实上链证明，ExecuteDialog 用同形 txs）。预演 Dialog（simulate）**无需钱包**即可展示，仅"确认签名"需 MetaMask。当前 vnet 仓位保新鲜。
 
 ---
 
@@ -819,7 +826,7 @@ Day 2 是最重的一天，建议 Day 1 提前结束（争取在第 22 小时完
 
 ## 当前状态
 
-**Day 1 + Day 2 完成 + T3.1 / T3.2 DONE — 🚩 Gate 2 通过。下一步：Day 3 / T3.3（策略卡一键执行）。**
+**Day 1 + Day 2 完成 + T3.1 / T3.2 / T3.3 DONE — 🚩 Gate 2 通过。演示主线 UI 全通（连钱包→仓位→触发→简报+三策略→预演+执行）。下一步：Day 3 / T3.4（拓扑图）。**
 
 - Gate 1 已验证：`pnpm testnet:setup` 建仓（~$500K）、`/api/positions/<wallet>` 返回仓位、`pnpm llm:test` 调通 LLM 拿合法 entry。
 - T2.1 已验证：`pnpm strategy:gen-test`（depeg+slashing 合法、区分达标）、`--force-retry`（重试链路 PASS）、黄金路径冻结 `data/fixtures/golden-wsteth-depeg.json`（D-004）。
