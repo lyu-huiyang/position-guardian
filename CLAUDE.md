@@ -458,9 +458,9 @@ pnpm strategy:prewarm       # 为测试钱包预生成所有事件的策略矩�
 
 ## 当前项目状态
 
-**Day 1 + Day 2 完成（Gate 1/2 通过）+ Day 3 T3.1–T3.5 完成。下一步：T3.6（端到端演练）。**
+**Day 1 + Day 2 完成（Gate 1/2 通过）+ Day 3 T3.1–T3.6 完成。下一步：T3.7（备份视频 + Pitch Slides + 路演）。**
 
 - **权威文档**：决策 `docs/decisions.md`（D-001…D-014）；整体设计 `docs/superpowers/specs/2026-06-02-position-guardian-design.md`；数据契约 `docs/data-contracts.md`；LLM prompt 与调用规格 `docs/prompts/strategy-planner.md`；事件库 `docs/risk-events.md`；**任务进度与实现笔记以 `TASKS.md` 为准**。冲突处以 decisions.md 为准。
-- 已完成：Day 0 准备 + **T1.1–T1.5**（脚手架 / 数据契约 / 测试钱包仓位 / 仓位读取 / LLM 客户端）+ **T2.1–T2.6**（离线策略生成+预热缓存 / 信号层事件触发 / 执行层 calldata+Tenderly 模拟+签名上链，golden rank-1 已真实上链验证）+ **T3.1–T3.5**（仓位看板 / 事件触发面板+三策略 / 一键执行（已浏览器真签验证）/ React Flow 资产拓扑高亮 / AI 推理面板）。
+- 已完成：Day 0 准备 + **T1.1–T1.5**（脚手架 / 数据契约 / 测试钱包仓位 / 仓位读取 / LLM 客户端）+ **T2.1–T2.6**（离线策略生成+预热缓存 / 信号层事件触发 / 执行层 calldata+Tenderly 模拟+签名上链，golden rank-1 已真实上链验证）+ **T3.1–T3.5**（仓位看板 / 事件触发面板+三策略 / 一键执行（已浏览器真签验证）/ React Flow 资产拓扑高亮 / AI 推理面板）+ **T3.6**（端到端 10 次演练 + bug 修复：拓扑中心化、AI 推理回放动画、DAI 显示、prewarm 绕陈旧缓存等；主线稳定）。
 - **黄金路径来源（重要，见 D-013/D-014）**：demo 触发读 `strategy_cache`（DB，`prewarm --force` 刷新），**非**冻结 fixture；`data/fixtures/golden-wsteth-depeg.json` 仅执行层单测用。演示前需重建满仓 vnet + `prewarm --force` + 人工核对定稿当场 depeg rank-1。
 - **新 session 接 T3.6 的前置**：① 终端用 nvm node（见 AGENTS.md）；② `.env.local` 已配齐（网关 host 无 /v1；Tenderly 4 个 URL + `NEXT_PUBLIC_TENDERLY_EXPLORER_URL`）；③ **`next dev`（Turbopack）在受限环境 spawn 失败 → 用 `pnpm build && pnpm start` 预览**（见 TASKS T3.1 笔记）；④ 免费 vnet 每个 ~20 块，setup 吃 ~18，一次执行即近满 → **每轮演示/彩排前重建 vnet**（D-012）；⑤ 按 `TASKS.md` Day 3 逐任务执行。
