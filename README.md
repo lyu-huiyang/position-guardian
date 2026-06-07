@@ -2,6 +2,10 @@
 
 DeFi 用户的个性化风险预警 + 一键链上避险 AI Agent。
 
+## 项目简介
+
+**Position Guardian** 是面向 DeFi 用户的「个性化风险预警 + 一键链上避险」AI Agent。当 wstETH 脱锚、AAVE 挤兑、预言机偏离、Lido 验证者 slashing 等风险事件来临时，用户往往只有几分钟反应窗口，却要面对散落在 AAVE、Curve、Uniswap 等多协议的复杂仓位，根本不知道哪些受冲击、该如何避险。Position Guardian 以 **AI Agent × Blockchain** 的核心范式——**LLM 负责规划、代码负责执行、链上动作即证据**——在用户连接钱包后，异步为每个仓位、每类风险事件**预生成**「从稳健到激进」三档避险策略矩阵并缓存；事件触发时 5 秒内呈现个性化风险简报与策略，用户**一键签名、真实交易上链**完成避险。系统强调可信与安全：LLM 只给百分比、绝对金额由代码计算，签名前用 Tenderly 链上模拟、发现会失败的危险路径**主动拒签**，全程用户逐笔签名、**非托管、绝不代签**。
+
 > 设计与决策见 `CLAUDE.md`、`docs/decisions.md`、`docs/superpowers/specs/`。任务进度见 `TASKS.md`。
 
 ## Quickstart
